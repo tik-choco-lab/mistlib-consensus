@@ -34,6 +34,14 @@ native, so the same consensus runs in a browser tab and on a server.
 
 Run `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit` from the repository root to see all three in-memory nodes apply the same command. See the [example source](mistlib-consensus-core/examples/raft_first_commit.rs).
 
+Expect one line per node.
+
+```text
+node 1 applied #1 hello
+node 2 applied #1 hello
+node 3 applied #1 hello
+```
+
 With Rust installed and the Cargo dependencies cached, run this from the repository root.
 
 ```sh
