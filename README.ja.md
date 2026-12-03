@@ -43,6 +43,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 2. ユーザーが **+1** をクリックしたら、操作を `increment` の UTF-8 バイト列に変換し、現在のリーダーの `node.propose(...)` に渡します。呼び出しの成功は提案が受理されたことを示します。共有カウンターの更新はコミットまで待ちます。
 3. コミット済みコマンドを受け取ったら、デコードしてローカルレプリカのカウンターに 1 を加え、新しい値を表示します。Raft では `ClientPropose` がバイト列を状態機械に渡し、コミット後に `ApplyCommitted` がエントリをドライバーに渡します。
 
+コミット待ちを表示する例では、アプリで生成した操作 ID を `increment` コマンドに含め、コミット済みのバイト列をクリックに対応付けます。クリック直後に **コミット待ち…** と表示し、最後にコミットされたカウントを表示したまま、同じ操作の連打を防ぎます。UI がタイムアウトしたら **コミット未確認** と表示し、購読を続けます。タイムアウト後でも、対応するコミットが届いたら適用し、更新されたカウントと **保存済み** を表示します。再試行は、元の操作が今後コミットされないと確認できた場合、またはアプリが操作 ID で重複適用を防ぎ、同じ ID を再利用する場合に限ります。
+
 - [ネイティブの Raft](docs/architecture.md#native-adapter)。`spawn_native` で起動し、返された `RaftNode` の `propose` と `subscribe_committed()` を使います。バイト列は `LogEntry.command` から取得します。
 - [ブラウザーの Raft](docs/architecture.md#webassembly-adapter)。`WasmRaftNode` を使い、`onCommitted` を登録してコミット済みのバイト列を受け取り、リーダーの `propose` に `Uint8Array` を渡します。
 
