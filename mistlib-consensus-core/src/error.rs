@@ -18,6 +18,9 @@ pub enum RaftError {
     #[error("serialization error: {0}")]
     Serialization(#[from] bincode::Error),
 
+    #[error("could not decode consensus message (possible consensus-mode mismatch between Raft and HotStuff): {0}")]
+    MessageDecode(#[source] bincode::Error),
+
     #[error("internal channel closed")]
     ChannelClosed,
 

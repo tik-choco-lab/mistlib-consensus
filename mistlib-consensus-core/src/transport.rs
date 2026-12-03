@@ -41,7 +41,7 @@ impl MistTransport {
     /// `L1Notifier`-driven message dispatcher) into this transport so
     /// they get decoded and routed to the owning `RaftNode`.
     pub fn handle_incoming(&self, from: &NodeId, data: &[u8]) -> Result<()> {
-        let msg: RaftMessage = bincode::deserialize(data)?;
+        let msg: RaftMessage = bincode::deserialize(data).map_err(RaftError::MessageDecode)?;
         self.inbound_tx
             .send((from.clone(), msg))
             .map_err(|_| RaftError::ChannelClosed)
@@ -71,4 +71,68 @@ impl L1Notifier for MistTransport {
     fn notify_disconnected(&self, _node_id: &NodeId) {}
 
     fn notify_node_position_updated(&self, _node_id: &NodeId, _x: f32, _y: f32, _z: f32) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hotstuff::message::{BlockHash, HotStuffMessage};
+    use crate::hotstuff::transport::HotStuffMistTransport;
+    use bytes::Bytes;
+
+    struct ReceiveOnlyTransport;
+
+    #[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
+    #[cfg_attr(not(target_arch = "wasm32"), async_trait)]
+    impl L1Transport for ReceiveOnlyTransport {
+        fn update_position(&self, _: f32, _: f32, _: f32) {}
+
+        async fn send_message(
+            &self,
+            _: &NodeId,
+            _: Bytes,
+            _: DeliveryMethod,
+        ) -> mistlib_core::error::Result<()> {
+            unreachable!("receive-only test")
+        }
+
+        async fn broadcast(&self, _: Bytes, _: DeliveryMethod) -> mistlib_core::error::Result<()> {
+            unreachable!("receive-only test")
+        }
+    }
+
+    #[test]
+    fn cross_mode_decode_failures_suggest_consensus_mode_mismatch() {
+        let inner = Arc::new(ReceiveOnlyTransport);
+        let (raft, _raft_rx) = MistTransport::new(inner.clone());
+        let (hotstuff, _hotstuff_rx) = HotStuffMistTransport::new(inner);
+        let peer = NodeId("peer".into());
+
+        // This Raft variant has no corresponding HotStuff discriminant.
+        let raft_bytes = bincode::serialize(&RaftMessage::AppendEntriesConflict {
+            term: 1,
+            follower_id: peer.clone(),
+            conflict_index: 1,
+            conflict_term: None,
+            rejected_prev_index: 1,
+        })
+        .unwrap();
+        // Raft reads part of this hash as a boolean, for which 7 is invalid.
+        let hotstuff_bytes = bincode::serialize(&HotStuffMessage::BlockRequest {
+            hash: BlockHash([7; 32]),
+            request_id: 1,
+            max_blocks: 1,
+        })
+        .unwrap();
+
+        for error in [
+            hotstuff.handle_incoming(&peer, &raft_bytes).unwrap_err(),
+            raft.handle_incoming(&peer, &hotstuff_bytes).unwrap_err(),
+        ] {
+            assert!(matches!(error, RaftError::MessageDecode(_)));
+            assert!(error
+                .to_string()
+                .contains("possible consensus-mode mismatch"));
+        }
+    }
 }

@@ -65,7 +65,8 @@ impl HotStuffMistTransport {
             .with_fixint_encoding()
             .allow_trailing_bytes()
             .with_limit(MAX_WIRE_MESSAGE_BYTES)
-            .deserialize(data)?;
+            .deserialize(data)
+            .map_err(RaftError::MessageDecode)?;
         self.inbound_tx
             .send((from.clone(), msg))
             .map_err(|_| RaftError::ChannelClosed)
