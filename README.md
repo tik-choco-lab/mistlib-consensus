@@ -16,12 +16,18 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 
 A peer-to-peer mesh gives every node its own copy of the world, and copies drift. This library
 puts an ordered log underneath them: propose a command anywhere, and every node applies the same
-commands in the same order. Which engine does that depends on what your peers might do — crash,
-or lie.
+commands in the same order.
 
 Built on [mistlib](https://github.com/tik-choco-lab/mistlib)'s runtime and transport
 abstractions. Written in Rust, and the core compiles for `wasm32-unknown-unknown` as well as
 native, so the same consensus runs in a browser tab and on a server.
+
+## Choose a consensus mode
+
+- **Choose Raft** (`ConsensusMode::Trusted`) if you trust your peers to follow the protocol and some may crash or go offline.
+- **Evaluate HotStuff** (`ConsensusMode::Untrusted`) if some peers may behave maliciously.
+
+The quickstart below exercises Raft and shows how it commits and applies a command after a quorum replicates it.
 
 > [!WARNING]
 > Experimental and not security-audited. Read [Status](#status) before relying on it.
