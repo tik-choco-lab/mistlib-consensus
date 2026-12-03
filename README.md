@@ -30,8 +30,13 @@ native, so the same consensus runs in a browser tab and on a server.
 
 | Mode | Fault model | Engine | Use case |
 | --- | --- | --- | --- |
-| `ConsensusMode::Trusted` | crash faults (CFT), tolerates `f = (n-1)/2` | Raft | a mesh whose peers you run |
-| `ConsensusMode::Untrusted` | Byzantine faults (BFT), tolerates `f = (n-1)/3` | chained HotStuff | a mesh where peers may lie |
+| `ConsensusMode::Trusted` | crash faults (CFT), tolerates `f = floor((n-1)/2)` | Raft | a mesh whose peers you run |
+| `ConsensusMode::Untrusted` | Byzantine faults (BFT), tolerates `f = floor((n-1)/3)` | chained HotStuff | a mesh where peers may lie |
+
+`floor` rounds down to a whole number. Here, `n` is the total number of Raft nodes or
+HotStuff validators in the cluster, including the local node or validator. Three Raft nodes
+tolerate one crash fault. Three HotStuff validators tolerate zero Byzantine faults, and four
+tolerate one.
 
 The `ConsensusNode` facade hides the choice behind one `propose` / `subscribe_committed` API, so
 the mode is a construction-time decision rather than something your application code sees.

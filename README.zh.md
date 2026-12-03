@@ -29,8 +29,12 @@
 
 | 模式 | 故障模型 | 引擎 | 适用场景 |
 | --- | --- | --- | --- |
-| `ConsensusMode::Trusted` | 崩溃故障 (CFT)，容忍 `f = (n-1)/2` | Raft | 由你自己运维的对等节点组成的网格 |
-| `ConsensusMode::Untrusted` | 拜占庭故障 (BFT)，容忍 `f = (n-1)/3` | chained HotStuff | 对等节点可能说谎的网格 |
+| `ConsensusMode::Trusted` | 崩溃故障 (CFT)，容忍 `f = floor((n-1)/2)` | Raft | 由你自己运维的对等节点组成的网格 |
+| `ConsensusMode::Untrusted` | 拜占庭故障 (BFT)，容忍 `f = floor((n-1)/3)` | chained HotStuff | 对等节点可能说谎的网格 |
+
+`floor` 表示向下取整。这里的 `n` 是集群中 Raft 节点或 HotStuff 验证者的总数，包括本地节点或验证者。
+例如，三个 Raft 节点可容忍一个崩溃故障。三个 HotStuff 验证者可容忍零个拜占庭故障，
+四个则可容忍一个。
 
 `ConsensusNode` 门面把引擎的选择隐藏在统一的 `propose` / `subscribe_committed` API 之后，因此
 模式在创建节点时选定，不会出现在你的应用代码里。
