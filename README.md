@@ -26,6 +26,16 @@ native, so the same consensus runs in a browser tab and on a server.
 > [!WARNING]
 > Experimental and not security-audited. Read [Status](#status) before relying on it.
 
+## Quickstart: your first Raft commit
+
+With Rust installed and the Cargo dependencies cached, run this from the repository root.
+
+```sh
+cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_replication_and_commit_advance_on_quorum -- --exact
+```
+
+Expect `1 passed; 0 failed`. This deterministic test uses simulated replication acknowledgments to verify that Raft advances the commit index and applies a proposed command once a quorum has replicated it.
+
 ## Consensus modes
 
 | Mode | Fault model | Engine | Use case |
