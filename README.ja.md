@@ -45,6 +45,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 
 オフラインモードで Cargo が `can't checkout` や `no matching package named` と表示した場合、ローカルキャッシュに依存関係が不足しており、テストはまだ始まっていません。`Cargo.lock` に記録された依存関係がすでにキャッシュされている環境で、リポジトリのルートから同じコマンドを再実行してください。
 
+ブラウザーアプリでは、[再読み込み後の Raft の状態を確認する](#browser-reload)を参照してください。
+
 ### 再参加したピアが Raft の変更に追いつくことを確認する
 
 同じ依存関係がキャッシュされた状態で、リポジトリのルートから実行します。
@@ -54,6 +56,18 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::retu
 ```
 
 成功すると `1 passed; 0 failed` と表示されます。テストでは 3 台のうち 1 台へのメッセージ配信を止め、その間にリーダーともう 1 台のフォロワーが 2 つのコマンドをコミットします。配信を再開すると、再参加したフォロワーは受け取れなかった両方のコマンドをログ順に `ApplyCommitted` で出力します。アプリでは、未反映だった変更を端末に適用してから同期済みと表示します。アプリが 60 秒以内に再接続できる割合は別途測定します。
+
+<a name="browser-reload"></a>
+
+### 再読み込み後の Raft の状態を確認する
+
+`WasmRaftNode` はインスタンスごとに新しい `MemoryStorage` を使います。再読み込み後に同じ ID でノードを作り直すと、ログは空で、スナップショットもありません。コミット済みのコマンドはローカルストレージから再適用できず、以前の任期と投票も失われます。アプリが共有状態を復元するまで、再度開いたセッションには読み込み中または再同期中と表示します。
+
+同じ依存関係がキャッシュされている状態で、リポジトリのルートから次のオフラインテストを実行します。期待される結果は `1 passed; 0 failed` です。このテストでは、コマンドを 1 件コミットした後、ブラウザーラッパーが使うコアの初期化処理に新しいストレージを渡して Raft の状態を作り直します。
+
+```sh
+cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
+```
 
 ## ボタンのクリックから共有カウンターの更新まで
 

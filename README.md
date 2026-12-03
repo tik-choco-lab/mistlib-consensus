@@ -44,6 +44,8 @@ Expect `1 passed; 0 failed`. This deterministic test uses simulated replication 
 
 If Cargo reports `can't checkout` or `no matching package named` in offline mode, a dependency is missing from the local cache and the test hasn't started. Rerun the same command from the repository root in an environment that already has the dependencies in `Cargo.lock` cached.
 
+For browser apps, see [Verify Raft state after a browser reload](#browser-reload).
+
 ### Verify Raft catch-up after a peer rejoins
 
 With the same cached dependencies, run this from the repository root.
@@ -53,6 +55,18 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::retu
 ```
 
 Expect `1 passed; 0 failed`. The test pauses delivery to one of three peers while the leader and the other follower commit two commands. When delivery resumes, the returning follower emits `ApplyCommitted` for both missed commands in log order. In an app, apply the missed changes locally before showing them as synced. Measure the app’s 60-second reconnection rate separately.
+
+<a name="browser-reload"></a>
+
+### Verify Raft state after a browser reload
+
+Each `WasmRaftNode` starts with fresh `MemoryStorage`. After a reload, recreating the node with the same ID starts with an empty log and no snapshot. The node cannot replay the prior committed command from local storage, and the previous term and vote are lost. Keep the reopened session in a loading or resync state until the app restores its shared state.
+
+Run this offline check from the repository root with the same cached dependencies. Expect `1 passed; 0 failed`. It commits one command and recreates the Raft state with fresh storage through the same core initializer the browser wrapper uses.
+
+```sh
+cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
+```
 
 ## From a button click to a shared counter
 

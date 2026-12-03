@@ -1667,4 +1667,29 @@ mod tests {
         ));
         assert_eq!(n.last_applied, 1);
     }
+
+    #[test]
+    fn recreating_raft_with_fresh_memory_storage_loses_committed_command() {
+        let id = NodeId("solo".into());
+        let mut original = RaftState::new(id.clone(), vec![], MemoryStorage::new());
+        original.step(Event::ElectionTimeout);
+        let outputs = original.step(Event::ClientPropose {
+            command: b"increment".to_vec(),
+        });
+        assert!(outputs.iter().any(|output| matches!(
+            output,
+            Output::ApplyCommitted { entries }
+                if entries.len() == 1 && entries[0].command == b"increment"
+        )));
+        assert_eq!(original.commit_index, 1);
+        drop(original);
+
+        let reopened = RaftState::new(id, vec![], MemoryStorage::new());
+        assert!(reopened.storage.log().is_empty());
+        assert!(reopened.storage.snapshot().is_none());
+        assert_eq!(reopened.current_term(), 0);
+        assert_eq!(reopened.storage.voted_for(), None);
+        assert_eq!(reopened.commit_index, 0);
+        assert_eq!(reopened.last_applied, 0);
+    }
 }
