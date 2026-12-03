@@ -25,6 +25,16 @@
 > [!WARNING]
 > 本项目属实验性质，未经过安全审计。在依赖它之前，请先阅读[状态](#状态)。
 
+## 快速入门：在 Raft 中提交第一条命令
+
+安装 Rust 并确保 Cargo 依赖已缓存，然后在仓库根目录运行以下命令。
+
+```sh
+cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_replication_and_commit_advance_on_quorum -- --exact
+```
+
+成功时会显示 `1 passed; 0 failed`。这个确定性测试模拟复制确认，验证 Raft 在命令复制到法定多数后推进提交索引并应用该命令。
+
 ## 共识模式
 
 | 模式 | 故障模型 | 引擎 | 适用场景 |
