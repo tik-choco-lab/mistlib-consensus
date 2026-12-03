@@ -35,6 +35,14 @@ P2P メッシュでは各ノードが世界の複製を持ち、複製はやが�
 
 リポジトリのルートから `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit` を実行すると、メモリ内の 3 ノードが同じコマンドを適用する様子を確認できます。[サンプルコード](mistlib-consensus-core/examples/raft_first_commit.rs)も参照してください。
 
+各ノードについて 1 行ずつ出力されます。
+
+```text
+node 1 applied #1 hello
+node 2 applied #1 hello
+node 3 applied #1 hello
+```
+
 Rust をインストールし、Cargo の依存関係がキャッシュされた状態で、リポジトリのルートから実行します。
 
 ```sh
