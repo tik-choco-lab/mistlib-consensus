@@ -42,6 +42,8 @@ Expect `1 passed; 0 failed`. This deterministic test uses simulated replication 
 2. When the user clicks **+1**, encode the action as UTF-8 bytes for `increment` and pass them to `node.propose(...)` on the current leader. A successful return acknowledges proposal acceptance. Wait for commit before updating the shared counter.
 3. When a committed command arrives, decode it, add one to the local replica's counter, and render the new value. In Raft, `ClientPropose` submits the bytes to the state machine and `ApplyCommitted` supplies entries to the driver after commit.
 
+For a pending-state example, include an app-generated action ID in the encoded `increment` command so you can match the committed bytes to the click. Show **Waiting for commit…** immediately, keep the last committed count visible, and prevent repeat clicks for that action. If the UI times out, show **Still unconfirmed** and keep listening. When the matching commit arrives, even after the timeout, apply it and show the updated count and **Saved**. Retry only if you confirm the original action can no longer commit, or if the app deduplicates by action ID and the retry reuses that ID.
+
 - [Native Raft](docs/architecture.md#native-adapter). Start with `spawn_native` and use the returned `RaftNode`'s `propose` and `subscribe_committed()`. Read the bytes from `LogEntry.command`.
 - [Browser Raft](docs/architecture.md#webassembly-adapter). Use `WasmRaftNode`, register `onCommitted` to receive committed bytes, and pass a `Uint8Array` to `propose` on the leader.
 

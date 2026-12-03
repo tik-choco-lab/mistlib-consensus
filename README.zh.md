@@ -41,6 +41,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 2. 用户点击 **+1** 时，将操作编码为 `increment` 的 UTF-8 字节，并传给当前领导者上的 `node.propose(...)`。调用成功表示提案已被接收。等到提交后再更新共享计数器。
 3. 收到已提交的命令后，解码命令，将本地副本的计数器加一，并显示新值。在 Raft 中，`ClientPropose` 将字节传给状态机，提交后 `ApplyCommitted` 将条目传给驱动循环。
 
+如果要显示等待状态，可以在编码后的 `increment` 命令中加入应用生成的操作 ID，用它将已提交的命令与点击对应起来。点击后立即显示 **等待提交…**，继续显示上次提交后的计数，并阻止重复点击触发同一操作。如果界面等待超时，显示 **尚未确认** 并继续监听。即使超时，只要收到对应的提交，就应用命令并显示更新后的计数和 **已保存**。只有确认原操作已不可能提交，或应用按操作 ID 去重且重试沿用同一 ID 时，才重试。
+
 - [原生应用中的 Raft](docs/architecture.md#native-adapter)。通过 `spawn_native` 启动，使用返回的 `RaftNode` 的 `propose` 和 `subscribe_committed()`。从 `LogEntry.command` 读取字节。
 - [浏览器中的 Raft](docs/architecture.md#webassembly-adapter)。使用 `WasmRaftNode`，注册 `onCommitted` 以接收已提交的命令字节，并将 `Uint8Array` 传给领导者上的 `propose`。
 
