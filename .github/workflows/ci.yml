@@ -30,4 +30,9 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - name: Check the Raft quickstart example
+        shell: bash
+        run: |
+          output=$(timeout --kill-after=5s 120s cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit)
+          sort <<< "$output" | diff -u <(printf '%s\n' 'node 1 applied #1 hello' 'node 2 applied #1 hello' 'node 3 applied #1 hello') -
       - run: cargo check -p mistlib-consensus-wasm --target wasm32-unknown-unknown --locked
