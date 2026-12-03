@@ -31,6 +31,8 @@
 
 ## 快速入门：在 Raft 中提交第一条命令
 
+在仓库根目录运行 `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit`，即可看到三个内存节点应用同一条命令。参见[示例源码](mistlib-consensus-core/examples/raft_first_commit.rs)。
+
 安装 Rust 并确保 Cargo 依赖已缓存，然后在仓库根目录运行以下命令。
 
 ```sh

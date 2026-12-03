@@ -32,6 +32,8 @@ native, so the same consensus runs in a browser tab and on a server.
 
 ## Quickstart: your first Raft commit
 
+Run `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit` from the repository root to see all three in-memory nodes apply the same command. See the [example source](mistlib-consensus-core/examples/raft_first_commit.rs).
+
 With Rust installed and the Cargo dependencies cached, run this from the repository root.
 
 ```sh
