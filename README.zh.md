@@ -43,6 +43,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 
 如果 Cargo 在离线模式下报告 `can't checkout` 或 `no matching package named`，说明本地缓存缺少依赖，测试尚未开始。请在已缓存 `Cargo.lock` 中所列依赖的环境中，从仓库根目录重新运行同一条命令。
 
+对于浏览器应用，请参阅[验证浏览器重新加载后的 Raft 状态](#browser-reload)。
+
 ### 验证 Raft 对等节点重新加入后能否追上进度
 
 使用相同的缓存依赖，在仓库根目录运行以下命令。
@@ -52,6 +54,18 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::retu
 ```
 
 成功时会显示 `1 passed; 0 failed`。测试暂停向三个节点中的一个投递消息，领导者和另一跟随者在此期间提交两条命令。恢复投递后，重新加入的跟随者通过 `ApplyCommitted` 按日志顺序输出这两条错过的命令。在应用中，先在本地应用错过的更改，再将这些更改显示为已同步。应用在 60 秒内成功重连的比例需要单独测量。
+
+<a name="browser-reload"></a>
+
+### 验证浏览器重新加载后的 Raft 状态
+
+每个 `WasmRaftNode` 都使用新建的 `MemoryStorage`。重新加载后，即使用相同 ID 重建节点，日志也是空的，且没有快照。节点无法从本地存储重放之前已提交的命令，先前的任期和投票也会丢失。重新打开会话时，请显示正在加载或重新同步，直到应用恢复共享状态。
+
+使用同一份依赖缓存，在仓库根目录运行以下离线测试。预期结果为 `1 passed; 0 failed`。测试先提交一条命令，再使用浏览器封装所调用的核心初始化方法和新建的存储重建 Raft 状态。
+
+```sh
+cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
+```
 
 ## 从点击按钮到更新共享计数器
 
