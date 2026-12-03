@@ -31,6 +31,9 @@ One block per view, pipelined phases. Round-robin leader:
 
 Quorum: `n = validators.len()` (includes self), `f = (n - 1) / 3`,
 `quorum = n - f`.
+Use at least four distinct validators, including the local node, to tolerate
+one Byzantine fault. Construction emits a `tracing` warning for smaller sets,
+which tolerate zero Byzantine faults.
 
 ### Data types (contract — see `hotstuff/message.rs`)
 
