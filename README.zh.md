@@ -35,6 +35,15 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 
 成功时会显示 `1 passed; 0 failed`。这个确定性测试模拟复制确认，验证 Raft 在命令复制到法定多数后推进提交索引并应用该命令。
 
+## 从点击按钮到更新共享计数器
+
+1. 在接收点击前，让每个副本订阅已提交的命令。使用 [`ConsensusNode` 门面](docs/hotstuff-design.md#facade-srcmoders)时，通过 `node.subscribe_committed(&runtime)` 按执行顺序接收 `CommittedCommand`。
+2. 用户点击 **+1** 时，将操作编码为 `increment` 的 UTF-8 字节，并传给当前领导者上的 `node.propose(...)`。调用成功表示提案已被接收。等到提交后再更新共享计数器。
+3. 收到已提交的命令后，解码命令，将本地副本的计数器加一，并显示新值。在 Raft 中，`ClientPropose` 将字节传给状态机，提交后 `ApplyCommitted` 将条目传给驱动循环。
+
+- [原生应用中的 Raft](docs/architecture.md#native-adapter)。通过 `spawn_native` 启动，使用返回的 `RaftNode` 的 `propose` 和 `subscribe_committed()`。从 `LogEntry.command` 读取字节。
+- [浏览器中的 Raft](docs/architecture.md#webassembly-adapter)。使用 `WasmRaftNode`，注册 `onCommitted` 以接收已提交的命令字节，并将 `Uint8Array` 传给领导者上的 `propose`。
+
 ## 共识模式
 
 | 模式 | 故障模型 | 引擎 | 适用场景 |

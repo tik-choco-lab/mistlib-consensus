@@ -37,6 +37,15 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 
 成功すると `1 passed; 0 failed` と表示されます。この決定的なテストでは、複製の応答を模擬し、Raft がクォーラムでの複製を確認するとコミットインデックスを進め、提案されたコマンドを適用することを確認します。
 
+## ボタンのクリックから共有カウンターの更新まで
+
+1. クリックを受け付ける前に、各レプリカでコミット済みコマンドを購読します。[`ConsensusNode` ファサード](docs/hotstuff-design.md#facade-srcmoders)では、`node.subscribe_committed(&runtime)` で `CommittedCommand` を適用順に受け取ります。
+2. ユーザーが **+1** をクリックしたら、操作を `increment` の UTF-8 バイト列に変換し、現在のリーダーの `node.propose(...)` に渡します。呼び出しの成功は提案が受理されたことを示します。共有カウンターの更新はコミットまで待ちます。
+3. コミット済みコマンドを受け取ったら、デコードしてローカルレプリカのカウンターに 1 を加え、新しい値を表示します。Raft では `ClientPropose` がバイト列を状態機械に渡し、コミット後に `ApplyCommitted` がエントリをドライバーに渡します。
+
+- [ネイティブの Raft](docs/architecture.md#native-adapter)。`spawn_native` で起動し、返された `RaftNode` の `propose` と `subscribe_committed()` を使います。バイト列は `LogEntry.command` から取得します。
+- [ブラウザーの Raft](docs/architecture.md#webassembly-adapter)。`WasmRaftNode` を使い、`onCommitted` を登録してコミット済みのバイト列を受け取り、リーダーの `propose` に `Uint8Array` を渡します。
+
 ## 合意モード
 
 | モード | 障害モデル | エンジン | 用途 |

@@ -36,6 +36,15 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 
 Expect `1 passed; 0 failed`. This deterministic test uses simulated replication acknowledgments to verify that Raft advances the commit index and applies a proposed command once a quorum has replicated it.
 
+## From a button click to a shared counter
+
+1. Before accepting clicks, subscribe on each replica. With the [`ConsensusNode` facade](docs/hotstuff-design.md#facade-srcmoders), use `node.subscribe_committed(&runtime)` to receive `CommittedCommand` values in execution order.
+2. When the user clicks **+1**, encode the action as UTF-8 bytes for `increment` and pass them to `node.propose(...)` on the current leader. A successful return acknowledges proposal acceptance. Wait for commit before updating the shared counter.
+3. When a committed command arrives, decode it, add one to the local replica's counter, and render the new value. In Raft, `ClientPropose` submits the bytes to the state machine and `ApplyCommitted` supplies entries to the driver after commit.
+
+- [Native Raft](docs/architecture.md#native-adapter). Start with `spawn_native` and use the returned `RaftNode`'s `propose` and `subscribe_committed()`. Read the bytes from `LogEntry.command`.
+- [Browser Raft](docs/architecture.md#webassembly-adapter). Use `WasmRaftNode`, register `onCommitted` to receive committed bytes, and pass a `Uint8Array` to `propose` on the leader.
+
 ## Consensus modes
 
 | Mode | Fault model | Engine | Use case |
