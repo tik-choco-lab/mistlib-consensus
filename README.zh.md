@@ -35,6 +35,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 
 成功时会显示 `1 passed; 0 failed`。这个确定性测试模拟复制确认，验证 Raft 在命令复制到法定多数后推进提交索引并应用该命令。
 
+如果 Cargo 在离线模式下报告 `can't checkout` 或 `no matching package named`，说明本地缓存缺少依赖，测试尚未开始。请在已缓存 `Cargo.lock` 中所列依赖的环境中，从仓库根目录重新运行同一条命令。
+
 ## 从点击按钮到更新共享计数器
 
 1. 在接收点击前，让每个副本订阅已提交的命令。使用 [`ConsensusNode` 门面](docs/hotstuff-design.md#facade-srcmoders)时，通过 `node.subscribe_committed(&runtime)` 按执行顺序接收 `CommittedCommand`。

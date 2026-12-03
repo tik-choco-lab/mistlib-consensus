@@ -36,6 +36,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 
 Expect `1 passed; 0 failed`. This deterministic test uses simulated replication acknowledgments to verify that Raft advances the commit index and applies a proposed command once a quorum has replicated it.
 
+If Cargo reports `can't checkout` or `no matching package named` in offline mode, a dependency is missing from the local cache and the test hasn't started. Rerun the same command from the repository root in an environment that already has the dependencies in `Cargo.lock` cached.
+
 ## From a button click to a shared counter
 
 1. Before accepting clicks, subscribe on each replica. With the [`ConsensusNode` facade](docs/hotstuff-design.md#facade-srcmoders), use `node.subscribe_committed(&runtime)` to receive `CommittedCommand` values in execution order.

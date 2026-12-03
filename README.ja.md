@@ -37,6 +37,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 
 成功すると `1 passed; 0 failed` と表示されます。この決定的なテストでは、複製の応答を模擬し、Raft がクォーラムでの複製を確認するとコミットインデックスを進め、提案されたコマンドを適用することを確認します。
 
+オフラインモードで Cargo が `can't checkout` や `no matching package named` と表示した場合、ローカルキャッシュに依存関係が不足しており、テストはまだ始まっていません。`Cargo.lock` に記録された依存関係がすでにキャッシュされている環境で、リポジトリのルートから同じコマンドを再実行してください。
+
 ## ボタンのクリックから共有カウンターの更新まで
 
 1. クリックを受け付ける前に、各レプリカでコミット済みコマンドを購読します。[`ConsensusNode` ファサード](docs/hotstuff-design.md#facade-srcmoders)では、`node.subscribe_committed(&runtime)` で `CommittedCommand` を適用順に受け取ります。
