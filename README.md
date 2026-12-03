@@ -94,6 +94,8 @@ For a pending-state example, include an app-generated action ID in the encoded `
 | `ConsensusMode::Trusted` | crash faults (CFT), tolerates `f = floor((n-1)/2)` | Raft | a mesh whose peers you run |
 | `ConsensusMode::Untrusted` | Byzantine faults (BFT), tolerates `f = floor((n-1)/3)` | chained HotStuff | a mesh where peers may lie |
 
+See the [consensus glossary](#consensus-glossary) for terms used in the table and quickstarts.
+
 `floor` rounds down to a whole number. Here, `n` is the total number of Raft nodes or
 HotStuff validators in the cluster, including the local node or validator. Three Raft nodes
 tolerate one crash fault. Three HotStuff validators tolerate zero Byzantine faults, and four
@@ -104,6 +106,16 @@ the mode is a construction-time decision rather than something your application 
 
 > [!IMPORTANT]
 > The two wire protocols are incompatible. Every node in a cluster must be built in the same mode.
+
+## Consensus glossary
+
+- **Quorum** is the minimum number of distinct participants needed for agreement: a majority in Raft, or `n - f` validators in HotStuff.
+- **Term** is a numbered Raft period that starts with an election and can have at most one elected leader.
+- **Leader** is the node that proposes new log entries in Raft or new blocks in HotStuff.
+- **View** is a numbered HotStuff round with a designated leader.
+- **QC (Quorum Certificate)**, called `QuorumCert` in code, holds signed votes from a quorum for the same block and view.
+- **3-chain** consists of three directly linked blocks certified by QCs in consecutive views. The oldest block and its uncommitted ancestors can then be committed.
+- **`f`** is the maximum number of faulty participants the mode tolerates.
 
 ## Install
 

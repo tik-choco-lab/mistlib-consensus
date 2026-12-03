@@ -93,6 +93,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::t
 | `ConsensusMode::Trusted` | 崩溃故障 (CFT)，容忍 `f = floor((n-1)/2)` | Raft | 由你自己运维的对等节点组成的网格 |
 | `ConsensusMode::Untrusted` | 拜占庭故障 (BFT)，容忍 `f = floor((n-1)/3)` | chained HotStuff | 对等节点可能说谎的网格 |
 
+表格和快速入门中的术语见[共识术语表](#共识术语表)。
+
 `floor` 表示向下取整。这里的 `n` 是集群中 Raft 节点或 HotStuff 验证者的总数，包括本地节点或验证者。
 例如，三个 Raft 节点可容忍一个崩溃故障。三个 HotStuff 验证者可容忍零个拜占庭故障，
 四个则可容忍一个。
@@ -102,6 +104,16 @@ cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::t
 
 > [!IMPORTANT]
 > 两种线路协议互不兼容。集群中所有节点必须以相同模式构建。
+
+## 共识术语表
+
+- **Quorum（法定人数）** 是达成共识所需的最少不同参与者数量。Raft 要求过半数，HotStuff 要求 `n - f` 个验证者。
+- **Term（任期）** 是 Raft 中从选举开始的一段编号时期。每个任期最多选出一位领导者。
+- **Leader（领导者）** 是在 Raft 中提议新日志条目或在 HotStuff 中提议新区块的节点。
+- **View（视图）** 是 HotStuff 中有指定领导者的编号轮次。
+- **QC（Quorum Certificate，法定人数证书）** 汇集了法定人数的验证者对同一区块和视图的签名投票，在代码中称为 `QuorumCert`。
+- **3-chain（三链）** 由三个直接相连的区块组成，它们在连续视图中各自获得 QC。三链形成后，可以提交最早的区块及其尚未提交的祖先区块。
+- **`f`** 是该模式最多可容忍的故障参与者数量。
 
 ## 安装
 
