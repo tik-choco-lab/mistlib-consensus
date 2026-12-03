@@ -27,8 +27,6 @@ P2P メッシュでは各ノードが世界の複製を持ち、複製はやが�
 - ピアがプロトコルに従うと信頼でき、一部がクラッシュしたりオフラインになったりする可能性がある場合は、**Raft**（`ConsensusMode::Trusted`）を選びます。
 - 一部のピアが悪意のある動作をする可能性がある場合は、**HotStuff**（`ConsensusMode::Untrusted`）を評価します。
 
-以下のクイックスタートでは、クォーラムでコマンドが複製されると、Raft がそのコマンドをコミットして適用することを確認します。
-
 > [!WARNING]
 > 実験的な実装であり、セキュリティ監査を受けていません。依存する前に
 > [ステータス](#ステータス)を読んでください。
@@ -68,6 +66,16 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::retu
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
 ```
+
+## クイックスタート：HotStuff で最初のコマンドをコミット
+
+Rust をインストールし、Cargo の依存関係がキャッシュされた状態で、リポジトリのルートから実行します。
+
+```sh
+cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one -- --exact
+```
+
+成功すると `1 passed; 0 failed` と表示されます。このテストでは、3-chain が完成すると、フォロワーが最初のコマンドを実行シーケンス番号 1 でコミットすることを確認します。
 
 ## ボタンのクリックから共有カウンターの更新まで
 

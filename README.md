@@ -27,8 +27,6 @@ native, so the same consensus runs in a browser tab and on a server.
 - **Choose Raft** (`ConsensusMode::Trusted`) if you trust your peers to follow the protocol and some may crash or go offline.
 - **Evaluate HotStuff** (`ConsensusMode::Untrusted`) if some peers may behave maliciously.
 
-The quickstart below exercises Raft and shows how it commits and applies a command after a quorum replicates it.
-
 > [!WARNING]
 > Experimental and not security-audited. Read [Status](#status) before relying on it.
 
@@ -67,6 +65,16 @@ Run this offline check from the repository root with the same cached dependencie
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
 ```
+
+## Quickstart: your first HotStuff commit
+
+With Rust installed and the Cargo dependencies cached, run this from the repository root.
+
+```sh
+cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one -- --exact
+```
+
+Expect `1 passed; 0 failed`. The test verifies that a follower commits the first command with execution sequence 1 when the 3-chain is complete.
 
 ## From a button click to a shared counter
 
