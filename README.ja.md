@@ -95,6 +95,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::t
 | `ConsensusMode::Trusted` | クラッシュ障害 (CFT)、`f = floor((n-1)/2)` まで許容 | Raft | 自分で運用するピアだけのメッシュ |
 | `ConsensusMode::Untrusted` | ビザンチン障害 (BFT)、`f = floor((n-1)/3)` まで許容 | chained HotStuff | ピアが嘘をつきうるメッシュ |
 
+表やクイックスタートに出てくる用語は[合意用語集](#合意用語集)を参照してください。
+
 `floor` は小数点以下を切り捨てます。ここで `n` は、自ノード（または自バリデータ）を含む、
 クラスタ内の Raft ノードまたは HotStuff バリデータの総数です。たとえば、Raft の 3 ノード構成はクラッシュ障害を 1 件まで
 許容します。HotStuff では、3 バリデータ構成で許容できるビザンチン障害は 0 件、4 バリデータ構成では 1 件です。
@@ -105,6 +107,16 @@ cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::t
 > [!IMPORTANT]
 > 2つのワイヤプロトコルには互換性がありません。クラスタ内の全ノードを同じモードでビルドする
 > 必要があります。
+
+## 合意用語集
+
+- **Quorum（定足数）** は、合意に必要な異なる参加者の最小数です。Raft では過半数、HotStuff では `n - f` 人のバリデータです。
+- **Term（任期）** は、選挙から始まる Raft の番号付きの期間です。1 つの任期で選出されるリーダーは最大 1 人です。
+- **Leader（リーダー）** は、Raft で新しいログ項目を、HotStuff で新しいブロックを提案するノードです。
+- **View（ビュー）** は、リーダーが指定された HotStuff の番号付きラウンドです。
+- **QC（Quorum Certificate、定足数証明書）** は、同じブロックとビューに対する定足数分の署名付き投票をまとめたものです。コード上の名前は `QuorumCert` です。
+- **3-chain** は、連続するビューで QC によって証明された、直接つながる 3 つのブロックです。成立すると、最も古いブロックとその未コミットの祖先をコミットできます。
+- **`f`** は、そのモードで許容できる障害のある参加者の最大数です。
 
 ## 導入
 
