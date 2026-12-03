@@ -31,8 +31,12 @@ P2P メッシュでは各ノードが世界の複製を持ち、複製はやが�
 
 | モード | 障害モデル | エンジン | 用途 |
 | --- | --- | --- | --- |
-| `ConsensusMode::Trusted` | クラッシュ障害 (CFT)、`f = (n-1)/2` まで許容 | Raft | 自分で運用するピアだけのメッシュ |
-| `ConsensusMode::Untrusted` | ビザンチン障害 (BFT)、`f = (n-1)/3` まで許容 | chained HotStuff | ピアが嘘をつきうるメッシュ |
+| `ConsensusMode::Trusted` | クラッシュ障害 (CFT)、`f = floor((n-1)/2)` まで許容 | Raft | 自分で運用するピアだけのメッシュ |
+| `ConsensusMode::Untrusted` | ビザンチン障害 (BFT)、`f = floor((n-1)/3)` まで許容 | chained HotStuff | ピアが嘘をつきうるメッシュ |
+
+`floor` は小数点以下を切り捨てます。ここで `n` は、自ノード（または自バリデータ）を含む、
+クラスタ内の Raft ノードまたは HotStuff バリデータの総数です。たとえば、Raft の 3 ノード構成はクラッシュ障害を 1 件まで
+許容します。HotStuff では、3 バリデータ構成で許容できるビザンチン障害は 0 件、4 バリデータ構成では 1 件です。
 
 `ConsensusNode` ファサードが単一の `propose` / `subscribe_committed` API の裏にエンジンの選択を
 隠すため、モードは構築時の判断であって、アプリケーションのコードには現れません。
