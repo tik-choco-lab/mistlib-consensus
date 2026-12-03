@@ -45,6 +45,16 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 
 オフラインモードで Cargo が `can't checkout` や `no matching package named` と表示した場合、ローカルキャッシュに依存関係が不足しており、テストはまだ始まっていません。`Cargo.lock` に記録された依存関係がすでにキャッシュされている環境で、リポジトリのルートから同じコマンドを再実行してください。
 
+### 再参加したピアが Raft の変更に追いつくことを確認する
+
+同じ依存関係がキャッシュされた状態で、リポジトリのルートから実行します。
+
+```sh
+cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::returning_follower_applies_missed_commands_in_order -- --exact
+```
+
+成功すると `1 passed; 0 failed` と表示されます。テストでは 3 台のうち 1 台へのメッセージ配信を止め、その間にリーダーともう 1 台のフォロワーが 2 つのコマンドをコミットします。配信を再開すると、再参加したフォロワーは受け取れなかった両方のコマンドをログ順に `ApplyCommitted` で出力します。アプリでは、未反映だった変更を端末に適用してから同期済みと表示します。アプリが 60 秒以内に再接続できる割合は別途測定します。
+
 ## ボタンのクリックから共有カウンターの更新まで
 
 1. クリックを受け付ける前に、各レプリカでコミット済みコマンドを購読します。[`ConsensusNode` ファサード](docs/hotstuff-design.md#facade-srcmoders)では、`node.subscribe_committed(&runtime)` で `CommittedCommand` を適用順に受け取ります。

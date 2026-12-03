@@ -1147,6 +1147,66 @@ mod tests {
     }
 
     #[test]
+    fn returning_follower_applies_missed_commands_in_order() {
+        let mut peers = [
+            node("a", &["b", "c"]),
+            node("b", &["a", "c"]),
+            node("c", &["a", "b"]),
+        ];
+        let ids = [NodeId("a".into()), NodeId("b".into()), NodeId("c".into())];
+        let mut applied = [Vec::new(), Vec::new(), Vec::new()];
+        let mut deliver = |event, pause_follower| {
+            let mut pending = std::collections::VecDeque::from([(0, event)]);
+            while let Some((recipient, event)) = pending.pop_front() {
+                for output in peers[recipient].step(event) {
+                    match output {
+                        Output::SendMessage { to, msg } => {
+                            let target = ids.iter().position(|id| *id == to).unwrap();
+                            if pause_follower && target == 2 {
+                                continue;
+                            }
+                            pending.push_back((
+                                target,
+                                Event::Message {
+                                    from: ids[recipient].clone(),
+                                    msg,
+                                },
+                            ));
+                        }
+                        Output::ApplyCommitted { entries } => applied[recipient].extend(entries),
+                        _ => {}
+                    }
+                }
+            }
+            applied.clone()
+        };
+
+        deliver(Event::ElectionTimeout, false);
+        for command in [b"first", b"later"] {
+            deliver(
+                Event::ClientPropose {
+                    command: command.to_vec(),
+                },
+                true,
+            );
+        }
+
+        let expected = [(1, b"first".as_slice()), (2, b"later".as_slice())];
+        let before = deliver(Event::HeartbeatTimeout, true);
+        for entries in &before[..2] {
+            assert!(entries
+                .iter()
+                .map(|entry| (entry.index, entry.command.as_slice()))
+                .eq(expected));
+        }
+        assert!(before[2].is_empty());
+
+        let after = deliver(Event::HeartbeatTimeout, false);
+        assert_eq!(after[2], before[0]);
+        assert_eq!(deliver(Event::HeartbeatTimeout, false), after);
+    }
+
+    #[test]
     fn conflicting_entries_are_truncated() {
         let mut follower = node("a", &["leader"]);
         // Follower has a stale, uncommitted entry at index 1 term 1.
