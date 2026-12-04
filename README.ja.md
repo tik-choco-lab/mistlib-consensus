@@ -43,6 +43,11 @@ node 2 applied #1 hello
 node 3 applied #1 hello
 ```
 
+アプリに Raft を組み込むには、次の API から始められます。
+
+- **ブラウザー:** JavaScript 向けの [`WasmRaftNode`](mistlib-consensus-wasm/src/node.rs) を使います。`setSendCallback` でアプリのトランスポートからメッセージを送信し、受信したメッセージは `handleIncoming` で Raft に渡します。
+- **ネイティブ:** Tokio ランタイム内で、トランスポートとストレージを渡して [`spawn_native`](mistlib-consensus-native/src/spawn.rs) を呼び出します。Raft ノードはすぐに起動します。
+
 ユーザーが共有編集を送信したら **コミット待ち** と表示し、`ClientPropose` で送るコマンドのバイト列に編集ごとに一意の ID を含めます。`Proposed` はリーダーがコマンドをログに追加したことを示します。ローカルノードが同じ編集 ID のエントリを `ApplyCommitted` で出力するまで、コミット待ちの表示を続けます。そのエントリをローカルに適用してから **コミット済み** と表示します。上の各 `node … applied` 行は、その行に示されたノードでのこの状態遷移に対応します。確認に予想より時間がかかる場合は、コミット待ちの状態を維持し、**まだ確認を待っています** と表示します。
 
 過半数が必要なことを確認するには、`cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit -- --quorum` を実行します。この[サンプル](mistlib-consensus-core/examples/raft_first_commit.rs)では、3 ノードのうち選出済みのリーダーだけが稼働している間、コマンドは適用されません。2 台目のノードが再接続すると、両方のノードが同じコマンドを 1 回ずつ適用します。
