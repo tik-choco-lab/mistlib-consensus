@@ -71,7 +71,7 @@ With the same cached dependencies, run this from the repository root.
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::returning_follower_applies_missed_commands_in_order -- --exact
 ```
 
-Expect `1 passed; 0 failed`. The test pauses delivery to one of three peers while the leader and the other follower commit two commands. When delivery resumes, the returning follower emits `ApplyCommitted` for both missed commands in log order. In an app, apply the missed changes locally before showing them as synced. Measure the app’s 60-second reconnection rate separately.
+Expect `1 passed; 0 failed`. The test pauses delivery to one of three peers while the leader and the other follower commit two commands. When delivery resumes, the returning follower emits `ApplyCommitted` for both missed commands in log order. Keep the app in **Syncing** until the returning local peer emits the missed entries through `ApplyCommitted` and the app applies them to its local state. In this walkthrough, applying the second missed command ends **Syncing**. Measure the app’s 60-second reconnection rate separately.
 
 <a name="browser-reload"></a>
 
