@@ -1676,26 +1676,36 @@ mod tests {
 
     #[test]
     fn recreating_raft_with_fresh_memory_storage_loses_committed_command() {
+        let apply_renames = |list_name: &mut String, outputs: Vec<Output>| {
+            for output in outputs {
+                if let Output::ApplyCommitted { entries } = output {
+                    for entry in entries {
+                        *list_name = String::from_utf8(entry.command).unwrap();
+                    }
+                }
+            }
+        };
         let id = NodeId("solo".into());
         let mut original = RaftState::new(id.clone(), vec![], MemoryStorage::new());
         original.step(Event::ElectionTimeout);
+        let mut original_list = String::from("Today");
         let outputs = original.step(Event::ClientPropose {
-            command: b"increment".to_vec(),
+            command: b"This week".to_vec(),
         });
-        assert!(outputs.iter().any(|output| matches!(
-            output,
-            Output::ApplyCommitted { entries }
-                if entries.len() == 1 && entries[0].command == b"increment"
-        )));
+        apply_renames(&mut original_list, outputs);
+        assert_eq!(original_list, "This week");
         assert_eq!(original.commit_index, 1);
         drop(original);
 
-        let reopened = RaftState::new(id, vec![], MemoryStorage::new());
+        let mut reopened = RaftState::new(id, vec![], MemoryStorage::new());
         assert!(reopened.storage.log().is_empty());
         assert!(reopened.storage.snapshot().is_none());
         assert_eq!(reopened.current_term(), 0);
         assert_eq!(reopened.storage.voted_for(), None);
         assert_eq!(reopened.commit_index, 0);
         assert_eq!(reopened.last_applied, 0);
+        let mut reopened_list = String::from("Today");
+        apply_renames(&mut reopened_list, reopened.step(Event::ElectionTimeout));
+        assert_eq!(reopened_list, "Today");
     }
 }
