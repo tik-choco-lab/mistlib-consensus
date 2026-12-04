@@ -41,6 +41,11 @@ node 2 applied #1 hello
 node 3 applied #1 hello
 ```
 
+要将 Raft 集成到应用中，可以从以下 API 入手。
+
+- **浏览器：**使用面向 JavaScript 的 [`WasmRaftNode`](mistlib-consensus-wasm/src/node.rs)。通过 `setSendCallback` 接入应用的传输层来发送消息，再用 `handleIncoming` 将收到的消息交给 Raft。
+- **原生：**在 Tokio 运行时中调用 [`spawn_native`](mistlib-consensus-native/src/spawn.rs)，传入应用的传输层和存储。该函数会立即启动 Raft 节点。
+
 用户提交共享编辑时，显示 **待提交**，并在通过 `ClientPropose` 发送的命令字节中包含唯一的编辑 ID。`Proposed` 表示领导者已将命令追加到日志中。保持待提交状态，直到本地节点通过 `ApplyCommitted` 输出编辑 ID 匹配的条目。先在本地应用该条目，再显示 **已提交**。上面的每一行 `node … applied` 都对应于该行所示节点上的这次状态转换。如果确认时间超出预期，保持待提交状态并显示 **仍在等待确认**。
 
 要查看提交所需的多数派条件，请运行 `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit -- --quorum`。在这个[示例](mistlib-consensus-core/examples/raft_first_commit.rs)中，三个成员中只有已选出的领导者可用时，命令不会被应用。第二个成员恢复连接后，两个可用节点各应用一次同一条命令。

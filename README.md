@@ -42,6 +42,11 @@ node 2 applied #1 hello
 node 3 applied #1 hello
 ```
 
+To integrate Raft into your app:
+
+- **Browser:** Start with [`WasmRaftNode`](mistlib-consensus-wasm/src/node.rs), the JavaScript-facing wrapper. Use `setSendCallback` to send messages over your transport and `handleIncoming` to pass received messages to Raft.
+- **Native:** Call [`spawn_native`](mistlib-consensus-native/src/spawn.rs) from within your Tokio runtime with your transport and storage. It starts the Raft node immediately.
+
 When a user submits a shared edit, show it as **Pending** and include a unique edit ID in the command bytes you send with `ClientPropose`. `Proposed` confirms that the leader appended the command to its log. Keep the edit pending until the local node emits an `ApplyCommitted` entry with the matching edit ID. Apply that entry locally, then show **Committed**. Each `node … applied` line above represents this transition on the node named in that line. If confirmation takes longer than expected, keep the edit pending and show **Still waiting for confirmation**.
 
 To see the quorum requirement, run `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit -- --quorum`. The [example](mistlib-consensus-core/examples/raft_first_commit.rs) shows the elected leader waiting with only one of three members reachable. When a second member reconnects, both reachable nodes apply the same command once.
