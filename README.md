@@ -22,6 +22,15 @@ Built on [mistlib](https://github.com/tik-choco-lab/mistlib)'s runtime and trans
 abstractions. Written in Rust, and the core compiles for `wasm32-unknown-unknown` as well as
 native, so the same consensus runs in a browser tab and on a server.
 
+## When do you need an ordered log?
+
+Suppose peer A renames a shared list to **Today** and peer B renames the same list to **This week**.
+
+- Peer A applies **Today** then **This week** and ends up with **This week**.
+- Peer B applies **This week** then **Today** and ends up with **Today**.
+
+If both peers agree to apply **Today** then **This week**, both end up with **This week**. If changing the order of shared actions can change your feature’s result, an ordered log lets peers apply those actions in the same order. See how peers apply a committed command locally in the [Raft quickstart](#raft-quickstart).
+
 ## Choose a consensus mode
 
 - **Choose Raft** (`ConsensusMode::Trusted`) if you trust your peers to follow the protocol and some may crash or go offline.
@@ -29,6 +38,8 @@ native, so the same consensus runs in a browser tab and on a server.
 
 > [!WARNING]
 > Experimental and not security-audited. Read [Status](#status) before relying on it.
+
+<a name="raft-quickstart"></a>
 
 ## Quickstart: your first Raft commit
 
