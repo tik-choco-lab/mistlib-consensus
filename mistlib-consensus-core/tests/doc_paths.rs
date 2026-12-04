@@ -54,7 +54,10 @@ fn doc_source_paths_exist() {
             .unwrap_or_else(|err| panic!("cannot read {doc}: {err}"));
         for path in rust_paths(&text) {
             checked += 1;
-            if !BASES.iter().any(|base| root.join(base).join(&path).is_file()) {
+            if !BASES
+                .iter()
+                .any(|base| root.join(base).join(&path).is_file())
+            {
                 missing.push(format!("{doc}: `{path}`"));
             }
         }
