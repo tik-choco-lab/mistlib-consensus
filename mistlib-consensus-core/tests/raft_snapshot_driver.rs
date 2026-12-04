@@ -130,10 +130,10 @@ async fn explicit_learner_follows_then_promotes_through_joint_consensus() {
     leader.start();
     learner.start();
     wait_for(Duration::from_secs(5), || {
-        (leader.role() == Some(Role::Leader)).then_some(())
+        (leader.role() == Some(Role::Leader) && learner.role() == Some(Role::Follower))
+            .then_some(())
     })
     .await;
-    assert_eq!(learner.role(), Some(Role::Follower));
     assert_eq!(learner.membership().unwrap().voters, vec![a.clone()]);
     assert_eq!(leader.propose(vec![7]).await.unwrap(), 1);
     let applied = tokio::time::timeout(Duration::from_secs(5), learner_applied.recv())
@@ -166,7 +166,18 @@ async fn explicit_learner_follows_then_promotes_through_joint_consensus() {
     })
     .await;
     assert_eq!(leader.role(), Some(Role::Leader));
-    assert_eq!(leader.propose(vec![8]).await.unwrap(), 4);
+    let index = leader.propose(vec![8]).await.unwrap();
+    // Retried membership requests can append another configuration entry.
+    assert!(
+        index >= 4,
+        "the command must follow the joint and final configurations"
+    );
+    let applied = tokio::time::timeout(Duration::from_secs(5), learner_applied.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(applied, RaftApplied::Entries(entries)
+            if entries.len() == 1 && entries[0].index == index && entries[0].command == vec![8]));
     leader.shutdown();
     learner.shutdown();
 }

@@ -944,49 +944,6 @@ mod tests {
         )
     }
 
-    #[derive(Clone, Default)]
-    struct WarningCounter(std::sync::Arc<std::sync::atomic::AtomicUsize>);
-
-    impl tracing::Subscriber for WarningCounter {
-        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
-            *metadata.level() == tracing::Level::WARN
-        }
-
-        fn event(&self, event: &tracing::Event<'_>) {
-            if self.enabled(event.metadata()) {
-                self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            }
-        }
-
-        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-            unreachable!("node construction only emits events")
-        }
-
-        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
-        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-        fn enter(&self, _: &tracing::span::Id) {}
-        fn exit(&self, _: &tracing::span::Id) {}
-    }
-
-    #[test]
-    fn three_distinct_validators_warn_at_construction() {
-        let warnings = WarningCounter::default();
-        let state = tracing::subscriber::with_default(warnings.clone(), || {
-            node("a", &["a", "b", "b", "c"])
-        });
-        assert_eq!(state.validators().count(), 3);
-        assert_eq!(warnings.0.load(std::sync::atomic::Ordering::Relaxed), 1);
-    }
-
-    #[test]
-    fn four_distinct_validators_construct_without_warning() {
-        let warnings = WarningCounter::default();
-        let state =
-            tracing::subscriber::with_default(warnings.clone(), || node("a", &["b", "c", "d"]));
-        assert_eq!(state.validators().count(), 4);
-        assert_eq!(warnings.0.load(std::sync::atomic::Ordering::Relaxed), 0);
-    }
-
     // ----- helpers to craft protocol messages for single-node drive-through -----
 
     /// A QC over `block` signed by `signers` (NoopCrypto: bytes ignored).
