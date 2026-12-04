@@ -42,6 +42,8 @@ node 2 applied #1 hello
 node 3 applied #1 hello
 ```
 
+To see the quorum requirement, run `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit -- --quorum`. The [example](mistlib-consensus-core/examples/raft_first_commit.rs) shows the elected leader waiting with only one of three members reachable. When a second member reconnects, both reachable nodes apply the same command once.
+
 With Rust installed and the Cargo dependencies cached, run this from the repository root.
 
 ```sh

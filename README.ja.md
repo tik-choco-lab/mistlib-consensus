@@ -43,6 +43,8 @@ node 2 applied #1 hello
 node 3 applied #1 hello
 ```
 
+過半数が必要なことを確認するには、`cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit -- --quorum` を実行します。この[サンプル](mistlib-consensus-core/examples/raft_first_commit.rs)では、3 ノードのうち選出済みのリーダーだけが稼働している間、コマンドは適用されません。2 台目のノードが再接続すると、両方のノードが同じコマンドを 1 回ずつ適用します。
+
 Rust をインストールし、Cargo の依存関係がキャッシュされた状態で、リポジトリのルートから実行します。
 
 ```sh

@@ -41,6 +41,8 @@ node 2 applied #1 hello
 node 3 applied #1 hello
 ```
 
+要查看提交所需的多数派条件，请运行 `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit -- --quorum`。在这个[示例](mistlib-consensus-core/examples/raft_first_commit.rs)中，三个成员中只有已选出的领导者可用时，命令不会被应用。第二个成员恢复连接后，两个可用节点各应用一次同一条命令。
+
 安装 Rust 并确保 Cargo 依赖已缓存，然后在仓库根目录运行以下命令。
 
 ```sh
