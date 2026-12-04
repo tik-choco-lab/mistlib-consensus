@@ -79,22 +79,13 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recr
 
 ## 快速入门：在 HotStuff 中提交第一条命令
 
-安装 Rust 并确保 Cargo 依赖已缓存，然后在仓库根目录运行以下命令。
+在仓库根目录运行以下命令，即可看到四个内存验证者应用同一条命令。
 
 ```sh
-cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one -- --exact
+cargo run --offline --locked -p mistlib-consensus-core --example hotstuff_first_commit
 ```
 
-成功时，Cargo 的构建信息之后会显示以下测试输出。最后一行末尾被过滤掉的测试数量和运行时间会有所不同。
-
-```text
-running 1 test
-test hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; …
-```
-
-该测试验证 3-chain 完成后，跟随者以执行序号 1 提交第一条命令。
+此示例使用 `NoopCrypto` 进行本地模拟。
 
 ### 检查 HotStuff 验证者配置
 

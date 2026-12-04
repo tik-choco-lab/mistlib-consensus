@@ -81,22 +81,13 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recr
 
 ## クイックスタート：HotStuff で最初のコマンドをコミット
 
-Rust をインストールし、Cargo の依存関係がキャッシュされた状態で、リポジトリのルートから実行します。
+リポジトリのルートから次のコマンドを実行すると、メモリ内の 4 台のバリデータが同じコマンドを適用する様子を確認できます。
 
 ```sh
-cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one -- --exact
+cargo run --offline --locked -p mistlib-consensus-core --example hotstuff_first_commit
 ```
 
-成功すると、Cargo のビルドメッセージの後に次のテスト出力が表示されます。最後の行の末尾にある除外されたテストの数と実行時間は環境によって異なります。
-
-```text
-running 1 test
-test hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; …
-```
-
-このテストでは、3-chain が完成すると、フォロワーが最初のコマンドを実行シーケンス番号 1 でコミットすることを確認します。
+この例ではローカルシミュレーションに `NoopCrypto` を使用します。
 
 ### HotStuff のバリデータ設定を確認する
 
