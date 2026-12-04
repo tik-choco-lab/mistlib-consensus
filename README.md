@@ -42,6 +42,8 @@ node 2 applied #1 hello
 node 3 applied #1 hello
 ```
 
+When a user submits a shared edit, show it as **Pending** and include a unique edit ID in the command bytes you send with `ClientPropose`. `Proposed` confirms that the leader appended the command to its log. Keep the edit pending until the local node emits an `ApplyCommitted` entry with the matching edit ID. Apply that entry locally, then show **Committed**. Each `node … applied` line above represents this transition on the node named in that line. If confirmation takes longer than expected, keep the edit pending and show **Still waiting for confirmation**.
+
 To see the quorum requirement, run `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit -- --quorum`. The [example](mistlib-consensus-core/examples/raft_first_commit.rs) shows the elected leader waiting with only one of three members reachable. When a second member reconnects, both reachable nodes apply the same command once.
 
 With Rust installed and the Cargo dependencies cached, run this from the repository root.
