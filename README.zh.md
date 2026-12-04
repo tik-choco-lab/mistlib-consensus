@@ -85,7 +85,16 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recr
 cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one -- --exact
 ```
 
-成功时会显示 `1 passed; 0 failed`。该测试验证 3-chain 完成后，跟随者以执行序号 1 提交第一条命令。
+成功时，Cargo 的构建信息之后会显示以下测试输出。最后一行末尾被过滤掉的测试数量和运行时间会有所不同。
+
+```text
+running 1 test
+test hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; …
+```
+
+该测试验证 3-chain 完成后，跟随者以执行序号 1 提交第一条命令。
 
 ### 检查 HotStuff 验证者配置
 

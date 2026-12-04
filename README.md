@@ -86,7 +86,16 @@ With Rust installed and the Cargo dependencies cached, run this from the reposit
 cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one -- --exact
 ```
 
-Expect `1 passed; 0 failed`. The test verifies that a follower commits the first command with execution sequence 1 when the 3-chain is complete.
+Expect this test output after Cargo's build messages. The filtered-out count and run time at the end of the last line vary.
+
+```text
+running 1 test
+test hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; …
+```
+
+The test verifies that a follower commits the first command with execution sequence 1 when the 3-chain is complete.
 
 ### Check your HotStuff validator setup
 

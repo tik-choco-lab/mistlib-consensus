@@ -87,7 +87,16 @@ Rust をインストールし、Cargo の依存関係がキャッシュされた
 cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one -- --exact
 ```
 
-成功すると `1 passed; 0 failed` と表示されます。このテストでは、3-chain が完成すると、フォロワーが最初のコマンドを実行シーケンス番号 1 でコミットすることを確認します。
+成功すると、Cargo のビルドメッセージの後に次のテスト出力が表示されます。最後の行の末尾にある除外されたテストの数と実行時間は環境によって異なります。
+
+```text
+running 1 test
+test hotstuff::state::tests::happy_path_three_chain_commits_first_command_with_sequence_one ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; …
+```
+
+このテストでは、3-chain が完成すると、フォロワーが最初のコマンドを実行シーケンス番号 1 でコミットすることを確認します。
 
 ### HotStuff のバリデータ設定を確認する
 
