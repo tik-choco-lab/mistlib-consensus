@@ -22,6 +22,11 @@ Built on [mistlib](https://github.com/tik-choco-lab/mistlib)'s runtime and trans
 abstractions. Written in Rust, and the core compiles for `wasm32-unknown-unknown` as well as
 native, so the same consensus runs in a browser tab and on a server.
 
+| If your peers… | Start with |
+| --- | --- |
+| May crash but otherwise follow the protocol | [Raft quickstart](#raft-quickstart) |
+| May break the protocol, for example by sending conflicting votes | [HotStuff quickstart](#hotstuff-quickstart). To test tolerance of one Byzantine fault, use **at least 4 distinct validators**, including the local node. |
+
 ## When do you need an ordered log?
 
 Suppose peer A renames a shared list to **Today** and peer B renames the same list to **This week**.
@@ -140,6 +145,8 @@ Run this offline check from the repository root with the same cached dependencie
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
 ```
+
+<a name="hotstuff-quickstart"></a>
 
 ## Quickstart: your first HotStuff commit
 
