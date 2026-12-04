@@ -43,6 +43,7 @@ pub type Result<T> = std::result::Result<T, RaftError>;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn every_error_message_has_a_next_step() {
@@ -66,11 +67,10 @@ mod tests {
         // Every variant must appear in `errors` above. A new variant fails to
         // compile in `variant_index` until it gets an index, and then fails
         // this check until a sample of it is added to `errors`.
-        let covered: std::collections::BTreeSet<usize> =
-            errors.iter().map(variant_index).collect();
+        let covered: BTreeSet<usize> = errors.iter().map(variant_index).collect();
         assert_eq!(
             covered,
-            (0..VARIANT_COUNT).collect::<std::collections::BTreeSet<usize>>(),
+            (0..VARIANT_COUNT).collect::<BTreeSet<usize>>(),
             "add a sample of every RaftError variant to this test"
         );
 
