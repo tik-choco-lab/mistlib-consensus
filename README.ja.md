@@ -22,6 +22,11 @@ P2P メッシュでは各ノードが世界の複製を持ち、複製はやが�
 しています。Rust 製で、コアはネイティブに加えて `wasm32-unknown-unknown` 向けにもビルドできる
 ため、同じ合意処理がブラウザのタブでもサーバでも動きます。
 
+| ピアに想定される障害 | 最初に試す例 |
+| --- | --- |
+| クラッシュすることはあっても、それ以外はプロトコルに従う | [Raft のクイックスタート](#raft-quickstart) |
+| 矛盾する投票を送るなど、プロトコルに違反することがある | [HotStuff のクイックスタート](#hotstuff-quickstart)。ビザンチン障害 1 件への耐性を試すには、ローカルノードを含めて **異なるバリデータが少なくとも 4 つ**必要です。 |
+
 ## 順序付きログが必要になるのはいつか
 
 ピア A が共有リストの名前を **今日** に、ピア B が同じリストの名前を **今週** に変更するとします。
@@ -141,6 +146,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::retu
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
 ```
+
+<a name="hotstuff-quickstart"></a>
 
 ## クイックスタート：HotStuff で最初のコマンドをコミット
 

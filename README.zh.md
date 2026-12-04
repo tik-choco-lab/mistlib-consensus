@@ -21,6 +21,11 @@
 编写，核心除原生目标外还可编译到 `wasm32-unknown-unknown`，因此同一套共识既能跑在浏览器标签页
 里，也能跑在服务器上。
 
+| 节点可能出现的故障 | 入门示例 |
+| --- | --- |
+| 可能崩溃，但在正常运行时遵循协议 | [Raft 快速入门](#raft-quickstart) |
+| 可能违反协议，例如发送相互矛盾的投票 | [HotStuff 快速入门](#hotstuff-quickstart)。要测试能否容忍 1 个拜占庭故障，需要 **至少 4 个不同的验证者**，包括本地节点。 |
+
 ## 什么时候需要有序日志？
 
 假设节点 A 把一个共享列表改名为 **今天**，节点 B 把同一个列表改名为 **本周**。
@@ -139,6 +144,8 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::retu
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
 ```
+
+<a name="hotstuff-quickstart"></a>
 
 ## 快速入门：在 HotStuff 中提交第一条命令
 
