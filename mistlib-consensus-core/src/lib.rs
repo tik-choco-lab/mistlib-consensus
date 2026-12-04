@@ -73,6 +73,26 @@ mod readme_tests {
         );
     }
 
+    #[test]
+    fn localized_quickstarts_show_raft_first_commit_output() {
+        let expected = "node 1 applied #1 hello\nnode 2 applied #1 hello\nnode 3 applied #1 hello";
+        for (name, readme) in READMES {
+            let after_command = readme
+                .split_once("--example raft_first_commit`")
+                .unwrap_or_else(|| panic!("{name} has no raft_first_commit quickstart"))
+                .1;
+            let block = after_command
+                .split_once("```text\n")
+                .and_then(|(_, rest)| rest.split_once("\n```"))
+                .unwrap_or_else(|| panic!("{name} has no raft_first_commit output block"))
+                .0;
+            assert_eq!(
+                block, expected,
+                "{name} shows a different raft_first_commit output"
+            );
+        }
+    }
+
     fn test_paths(readme: &str) -> Vec<&str> {
         commands(readme, "cargo test ")
             .filter(|line| *line != "cargo test --workspace")
