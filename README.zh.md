@@ -70,7 +70,7 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::returning_follower_applies_missed_commands_in_order -- --exact
 ```
 
-成功时会显示 `1 passed; 0 failed`。测试暂停向三个节点中的一个投递消息，领导者和另一跟随者在此期间提交两条命令。恢复投递后，重新加入的跟随者通过 `ApplyCommitted` 按日志顺序输出这两条错过的命令。在应用中，先在本地应用错过的更改，再将这些更改显示为已同步。应用在 60 秒内成功重连的比例需要单独测量。
+成功时会显示 `1 passed; 0 failed`。测试暂停向三个节点中的一个投递消息，领导者和另一跟随者在此期间提交两条命令。恢复投递后，重新加入的跟随者通过 `ApplyCommitted` 按日志顺序输出这两条错过的命令。应用应保持 **正在同步** 状态，直到重新连接的本地节点通过 `ApplyCommitted` 输出错过的条目，并且应用已将这些条目应用到本地状态。在本例中，应用第二条错过的命令后即可结束 **正在同步** 状态。应用在 60 秒内成功重连的比例需要单独测量。
 
 <a name="browser-reload"></a>
 

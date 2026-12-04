@@ -1202,8 +1202,14 @@ mod tests {
         assert!(before[2].is_empty());
 
         let after = deliver(Event::HeartbeatTimeout, false);
-        assert_eq!(after[2], before[0]);
+        for entries in &after {
+            assert_eq!(entries, &before[0]);
+        }
         assert_eq!(deliver(Event::HeartbeatTimeout, false), after);
+        for peer in &peers {
+            assert_eq!(peer.commit_index, 2);
+            assert_eq!(peer.last_applied, 2);
+        }
     }
 
     #[test]

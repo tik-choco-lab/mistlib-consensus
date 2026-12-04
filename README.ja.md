@@ -72,7 +72,7 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::log_
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::returning_follower_applies_missed_commands_in_order -- --exact
 ```
 
-成功すると `1 passed; 0 failed` と表示されます。テストでは 3 台のうち 1 台へのメッセージ配信を止め、その間にリーダーともう 1 台のフォロワーが 2 つのコマンドをコミットします。配信を再開すると、再参加したフォロワーは受け取れなかった両方のコマンドをログ順に `ApplyCommitted` で出力します。アプリでは、未反映だった変更を端末に適用してから同期済みと表示します。アプリが 60 秒以内に再接続できる割合は別途測定します。
+成功すると `1 passed; 0 failed` と表示されます。テストでは 3 台のうち 1 台へのメッセージ配信を止め、その間にリーダーともう 1 台のフォロワーが 2 つのコマンドをコミットします。配信を再開すると、再参加したフォロワーは受け取れなかった両方のコマンドをログ順に `ApplyCommitted` で出力します。再接続したローカルノードが未反映のエントリを `ApplyCommitted` で出力し、アプリがそれらをローカルの状態に適用するまで、**同期中** と表示します。この例では、2 つ目のコマンドを適用した時点で **同期中** の表示を解除します。アプリが 60 秒以内に再接続できる割合は別途測定します。
 
 <a name="browser-reload"></a>
 
