@@ -87,6 +87,16 @@ cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::t
 
 成功时会显示 `1 passed; 0 failed`。该测试验证 3-chain 完成后，跟随者以执行序号 1 提交第一条命令。
 
+### 检查 HotStuff 验证者配置
+
+如果第一次共享操作一直在等待提交，请先比较所有对等节点上的验证者 ID，再排查传输层。比较集合时，把每个对等节点自己的本地节点 ID 算进去。HotStuff 会自动加入这个 ID、去重，并按排序后的 ID 选出领导者。
+
+- 对于四验证者会话，每个对等节点都配置同一份完整列表，例如 `A, B, C, D`，并使用自己的 ID 作为本地节点 ID。四个不同的验证者可容忍一个拜占庭故障，法定人数需要三票。
+- 如果 A 的配置列表漏掉了 A，请显式补上 A，方便比较完整列表。A 已经会把自己算进去，因此也要确认 B、C 和 D 的列表中都有 A。
+- 如果计入各自的本地节点 ID 后，集合仍然不同，请用约定的完整列表替换有差异的列表，并用修正后的配置重启受影响的对等节点。
+
+领导者选举和法定人数规则见 [HotStuff 设计](docs/hotstuff-design.md#algorithm-chained-event-driven-hotstuff)。
+
 ## 从点击按钮到更新共享计数器
 
 1. 在接收点击前，让每个副本订阅已提交的命令。使用 [`ConsensusNode` 门面](docs/hotstuff-design.md#facade-srcmoders)时，通过 `node.subscribe_committed(&runtime)` 按执行顺序接收 `CommittedCommand`。

@@ -89,6 +89,16 @@ cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::t
 
 成功すると `1 passed; 0 failed` と表示されます。このテストでは、3-chain が完成すると、フォロワーが最初のコマンドを実行シーケンス番号 1 でコミットすることを確認します。
 
+### HotStuff のバリデータ設定を確認する
+
+最初の共有操作がコミット待ちのままなら、トランスポートを調べる前に、すべてのピアでバリデータ ID を比較します。比較する集合には、各ピア自身のノード ID も含めます。HotStuff は自ノードの ID を自動で追加し、重複を除いてから ID をソートし、リーダーの選出に使います。
+
+- 4 バリデータ構成では、すべてのピアに同じ完全な一覧（例として `A, B, C, D`）を設定します。各ピアは自分自身の ID をローカルノード ID として使います。異なる 4 つのバリデータでビザンチン障害を 1 件まで許容でき、定足数には 3 票が必要です。
+- A の設定一覧に A がなければ、完全な一覧を比較しやすいように A を明示的に追加します。A はすでに自分自身を数えるので、B、C、D の一覧にも A があることを確認します。
+- 各ピア自身の ID を含めても集合が異なる場合は、異なる一覧を合意した完全な一覧に置き換え、設定を修正したピアを再起動します。
+
+リーダーの選出と定足数の規則は [HotStuff の設計](docs/hotstuff-design.md#algorithm-chained-event-driven-hotstuff)を参照してください。
+
 ## ボタンのクリックから共有カウンターの更新まで
 
 1. クリックを受け付ける前に、各レプリカでコミット済みコマンドを購読します。[`ConsensusNode` ファサード](docs/hotstuff-design.md#facade-srcmoders)では、`node.subscribe_committed(&runtime)` で `CommittedCommand` を適用順に受け取ります。

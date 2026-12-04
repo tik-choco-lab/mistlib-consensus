@@ -88,6 +88,16 @@ cargo test --offline --locked -p mistlib-consensus-core --lib hotstuff::state::t
 
 Expect `1 passed; 0 failed`. The test verifies that a follower commits the first command with execution sequence 1 when the 3-chain is complete.
 
+### Check your HotStuff validator setup
+
+If your first shared action is still waiting for a commit, compare the validator IDs on every peer before debugging transport. For each peer, include its local node ID when comparing sets. HotStuff adds that ID automatically, removes duplicates, and sorts the IDs for leader selection.
+
+- For a four-validator session, configure every peer with the same full list, for example `A, B, C, D`. Each peer uses its own ID as its local node ID. Four distinct validators tolerate one Byzantine fault and require three votes for a quorum.
+- If A's configured list omits A, add A explicitly so the full list is easy to compare. A already counts itself, so also check that B, C, and D list A.
+- If the sets still differ after including each peer's local ID, replace the differing lists with the agreed full list and restart the affected peers with the corrected configuration.
+
+See the [HotStuff design](docs/hotstuff-design.md#algorithm-chained-event-driven-hotstuff) for the leader and quorum rules.
+
 ## From a button click to a shared counter
 
 1. Before accepting clicks, subscribe on each replica. With the [`ConsensusNode` facade](docs/hotstuff-design.md#facade-srcmoders), use `node.subscribe_committed(&runtime)` to receive `CommittedCommand` values in execution order.
