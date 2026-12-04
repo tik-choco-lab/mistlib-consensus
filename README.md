@@ -40,6 +40,17 @@ When handling `ApplyCommitted`, compare the command’s expected revision with t
 3. Applying B’s committed rename finds revision 2 where it expected revision 1. The list stays **Today** at revision 2. B sees **“The list was renamed to Today.”** The app keeps **This week** in B’s input.
 4. If B confirms the retry, submit a new rename to **This week** expecting revision 2. When applied, it matches revision 2 and changes the title to **This week** at revision 3.
 
+### Show loading and empty states on first open
+
+Start the app-owned `listStatus` at `loading`. Set it to `ready` once the app has successfully loaded and installed the initial list state, including a confirmed empty list. Set it to `failed` on load failure. **Retry** sets it back to `loading` and restarts the load. `ApplyCommitted` delivers committed edits to apply. A quiet commit stream gives no information about initial load completion.
+
+| Local fixture (`listStatus`, items) | What the user sees |
+| --- | --- |
+| `loading`, `[]` | **Loading list…** |
+| `ready`, `[]` | **Add the first item** action |
+| `ready`, `["Milk"]` | The list showing **Milk** |
+| `failed`, `[]` | **Couldn’t load the list** with a **Retry** action |
+
 ## Choose a consensus mode
 
 - **Choose Raft** (`ConsensusMode::Trusted`) if you trust your peers to follow the protocol and some may crash or go offline.
