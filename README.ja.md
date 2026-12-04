@@ -35,6 +35,8 @@ P2P メッシュでは各ノードが世界の複製を持ち、複製はやが�
 
 リポジトリのルートから `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit` を実行すると、メモリ内の 3 ノードが同じコマンドを適用する様子を確認できます。[サンプルコード](mistlib-consensus-core/examples/raft_first_commit.rs)も参照してください。
 
+`--offline` を使うには、デモに必要な依存関係が Cargo のローカルキャッシュにそろっている必要があります。チェックアウト直後は、依存関係が見つからず、デモが始まる前に Cargo がエラーで終了することがあります。その場合は、インターネットに接続した状態で `--offline` だけを外し、`--locked` は残して同じコマンドを再実行してください。Cargo が不足している依存関係をダウンロードしてデモを実行します。
+
 各ノードについて 1 行ずつ出力されます。
 
 ```text

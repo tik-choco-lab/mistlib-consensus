@@ -34,6 +34,8 @@ native, so the same consensus runs in a browser tab and on a server.
 
 Run `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit` from the repository root to see all three in-memory nodes apply the same command. See the [example source](mistlib-consensus-core/examples/raft_first_commit.rs).
 
+`--offline` requires Cargo to have the demo's dependencies cached locally. On a fresh checkout, Cargo may report a missing dependency and stop before the demo runs. If that happens, retry the same command with an internet connection, removing only `--offline` and keeping `--locked`. Cargo can then download the missing dependencies and run the demo.
+
 Expect one line per node.
 
 ```text
