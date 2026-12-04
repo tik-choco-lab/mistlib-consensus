@@ -42,4 +42,11 @@ jobs:
             diff -u --label "$readme" --label 'raft_first_commit output' \
               <(printf '%s\n' "$expected") <(printf '%s\n' "$output")
           done
+      - name: Check the HotStuff quickstart example
+        shell: bash
+        run: |
+          output=$(timeout --kill-after=5s 120s cargo run --offline --locked -p mistlib-consensus-core --example hotstuff_first_commit)
+          diff -u --label 'expected HotStuff output' --label 'actual HotStuff output' \
+            <(printf 'validator %s applied #1 hello\n' 1 2 3 4) \
+            <(printf '%s\n' "$output" | LC_ALL=C sort)
       - run: cargo check -p mistlib-consensus-wasm --target wasm32-unknown-unknown --locked
