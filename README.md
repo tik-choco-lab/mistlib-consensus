@@ -40,6 +40,10 @@ When handling `ApplyCommitted`, compare the command’s expected revision with t
 3. Applying B’s committed rename finds revision 2 where it expected revision 1. The list stays **Today** at revision 2. B sees **“The list was renamed to Today.”** The app keeps **This week** in B’s input.
 4. If B confirms the retry, submit a new rename to **This week** expecting revision 2. When applied, it matches revision 2 and changes the title to **This week** at revision 3.
 
+### Keep a shared edit’s timestamp consistent
+
+When A proposes renaming **Inbox** to **Today**, read A’s clock once and include the timestamp in the command alongside the title and expected revision. For example, send `{ title: "Today", expectedRevision: 1, editedAtMs: 1700000000000 }` with `ClientPropose`. When each peer handles `ApplyCommitted` and the revision matches, it sets the title, increments the revision, and stores the command’s `editedAtMs` without reading its own clock. Both tabs store **Today**, revision 2, and the same timestamp, so sorting by edit time uses the same value.
+
 ### Retry a shared list add
 
 1. When a user adds **Milk**, include a unique operation ID in the command. If the connection drops before confirmation, keep **Milk** in the input and show **Still unconfirmed** with a **Retry** action. On retry, resend the same operation ID and text.
