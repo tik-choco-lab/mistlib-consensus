@@ -86,7 +86,10 @@ mod readme_tests {
                 .and_then(|(_, rest)| rest.split_once("\n```"))
                 .unwrap_or_else(|| panic!("{name} has no raft_first_commit output block"))
                 .0;
-            assert_eq!(block, expected, "{name} shows a different raft_first_commit output");
+            assert_eq!(
+                block, expected,
+                "{name} shows a different raft_first_commit output"
+            );
         }
     }
 
