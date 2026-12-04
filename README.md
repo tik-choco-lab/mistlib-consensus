@@ -44,6 +44,11 @@ node 2 applied #1 hello
 node 3 applied #1 hello
 ```
 
+**If the first edit stalls across devices:** The three `node … applied` lines confirm that the in-memory Raft nodes committed and applied the command. The demo simulates message delivery within one process.
+
+- **Peer connection unavailable:** Check that both devices can send and receive a message over the app’s transport.
+- **Peers connected, edit still pending:** Check that Raft has an elected leader and that a majority of configured voters acknowledge replication of the edit. A two-voter group needs both voters. Look for the edit’s ID in the local `ApplyCommitted` output.
+
 To integrate Raft into your app:
 
 - **Browser:** Start with [`WasmRaftNode`](mistlib-consensus-wasm/src/node.rs), the JavaScript-facing wrapper. Use `setSendCallback` to send messages over your transport and `handleIncoming` to pass received messages to Raft.

@@ -43,6 +43,11 @@ node 2 applied #1 hello
 node 3 applied #1 hello
 ```
 
+**首次跨设备编辑迟迟未生效时：** 三行 `node … applied` 表示内存中的 Raft 节点已提交并应用该命令。演示在单个进程内模拟消息传递。
+
+- **对端无法连接：** 检查两台设备能否通过应用的传输层互相发送和接收消息。
+- **对端已连接，但编辑仍待提交：** 检查 Raft 是否已选出领导者，以及配置中的多数投票成员是否已确认复制该编辑。若只有两个投票成员，则两者都必须确认。检查本地的 `ApplyCommitted` 输出中是否包含该编辑的 ID。
+
 要将 Raft 集成到应用中，可以从以下 API 入手。
 
 - **浏览器：**使用面向 JavaScript 的 [`WasmRaftNode`](mistlib-consensus-wasm/src/node.rs)。通过 `setSendCallback` 接入应用的传输层来发送消息，再用 `handleIncoming` 将收到的消息交给 Raft。
