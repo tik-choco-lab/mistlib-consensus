@@ -31,6 +31,15 @@ Suppose peer A renames a shared list to **Today** and peer B renames the same li
 
 If both peers agree to apply **Today** then **This week**, both end up with **This week**. If changing the order of shared actions can change your feature’s result, an ordered log lets peers apply those actions in the same order. See how peers apply a committed command locally in the [Raft quickstart](#raft-quickstart).
 
+### Recover from a stale rename
+
+When handling `ApplyCommitted`, compare the command’s expected revision with the list’s current revision in the app’s deterministic application logic. Each peer makes the same decision from the committed command and current list state. A match changes the title and increments the revision. A mismatch returns a conflict and leaves both unchanged.
+
+1. A and B both see **Inbox** at revision 1. A submits **Today** and B submits **This week**, each expecting revision 1.
+2. A’s rename is applied first. It matches revision 1, so the title becomes **Today** at revision 2.
+3. Applying B’s committed rename finds revision 2 where it expected revision 1. The list stays **Today** at revision 2. B sees **“The list was renamed to Today.”** The app keeps **This week** in B’s input.
+4. If B confirms the retry, submit a new rename to **This week** expecting revision 2. When applied, it matches revision 2 and changes the title to **This week** at revision 3.
+
 ## Choose a consensus mode
 
 - **Choose Raft** (`ConsensusMode::Trusted`) if you trust your peers to follow the protocol and some may crash or go offline.
