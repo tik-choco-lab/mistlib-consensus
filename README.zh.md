@@ -94,9 +94,11 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::retu
 
 ### 验证浏览器重新加载后的 Raft 状态
 
-每个 `WasmRaftNode` 都使用新建的 `MemoryStorage`。重新加载后，即使用相同 ID 重建节点，日志也是空的，且没有快照。节点无法从本地存储重放之前已提交的命令，先前的任期和投票也会丢失。重新打开会话时，请显示正在加载或重新同步，直到应用恢复共享状态。
+`WasmRaftNode` 为每个实例新建 `MemoryStorage`，且无法指定其他存储。重新加载后，即使使用相同的节点 ID，本地日志和快照也会丢失，任期和投票也会重置。已提交的重命名操作无法从该标签页先前的内存中重放。
 
-使用同一份依赖缓存，在仓库根目录运行以下离线测试。预期结果为 `1 passed; 0 failed`。测试先提交一条命令，再使用浏览器封装所调用的核心初始化方法和新建的存储重建 Raft 状态。
+应用负责管理和恢复列表。例如，应用可以在应用已提交的编辑后将列表保存到 IndexedDB，以便在同一浏览器中恢复，也可以从持久保存共享状态的服务加载列表。恢复完成前显示 **正在加载** 或 **正在同步**。只有恢复结果确认列表为空时，才显示空列表。
+
+使用同一份依赖缓存，在仓库根目录运行以下离线测试。预期结果为 `1 passed; 0 failed`。测试先提交并应用一次列表重命名，再重建应用状态，并像浏览器封装一样使用新建的存储初始化 Raft 核心。重建后的状态没有恢复这次重命名。
 
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact

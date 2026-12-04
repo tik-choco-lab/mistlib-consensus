@@ -95,9 +95,11 @@ Expect `1 passed; 0 failed`. The test pauses delivery to one of three peers whil
 
 ### Verify Raft state after a browser reload
 
-Each `WasmRaftNode` starts with fresh `MemoryStorage`. After a reload, recreating the node with the same ID starts with an empty log and no snapshot. The node cannot replay the prior committed command from local storage, and the previous term and vote are lost. Keep the reopened session in a loading or resync state until the app restores its shared state.
+`WasmRaftNode` creates fresh `MemoryStorage` for each instance and offers no storage option. After a reload, even with the same node ID, the local log and snapshot are gone and the term and vote reset. A committed rename cannot be replayed from that tab's old memory.
 
-Run this offline check from the repository root with the same cached dependencies. Expect `1 passed; 0 failed`. It commits one command and recreates the Raft state with fresh storage through the same core initializer the browser wrapper uses.
+Your app owns the list and its recovery. For example, save the list after applying committed edits to IndexedDB for recovery in the same browser, or load shared state from a service that persists it. Show **Loading** or **Syncing** until the app has restored the list. Show an empty list only after recovery confirms it is empty.
+
+Run this offline check from the repository root with the same cached dependencies. Expect `1 passed; 0 failed`. The test commits and applies a list rename, then recreates the app state and the Raft core with fresh storage as the browser wrapper does. The rename is absent after recreation.
 
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
