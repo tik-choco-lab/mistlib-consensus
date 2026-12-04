@@ -40,6 +40,18 @@ When handling `ApplyCommitted`, compare the command’s expected revision with t
 3. Applying B’s committed rename finds revision 2 where it expected revision 1. The list stays **Today** at revision 2. B sees **“The list was renamed to Today.”** The app keeps **This week** in B’s input.
 4. If B confirms the retry, submit a new rename to **This week** expecting revision 2. When applied, it matches revision 2 and changes the title to **This week** at revision 3.
 
+### Retry a shared list add
+
+1. When a user adds **Milk**, include a unique operation ID in the command. If the connection drops before confirmation, keep **Milk** in the input and show **Still unconfirmed** with a **Retry** action. On retry, resend the same operation ID and text.
+2. When handling `ApplyCommitted`, add the item only the first time its operation ID appears. The matching commit confirms the pending add even if the item was already applied. Save the applied IDs with the list when taking a snapshot so retries after recovery are recognized.
+3. If the user intentionally adds **Milk** again, give the new add a fresh operation ID so both items appear.
+
+Run the local example with cached dependencies. It replays two committed adds with the same ID and checks that the list contains one item. It then applies the same text with a fresh ID and checks that the list contains two items. It needs no running peers or external services.
+
+```sh
+cargo run --offline --locked -p mistlib-consensus-core --example shared_list_retry
+```
+
 ### Show loading and empty states on first open
 
 Start the app-owned `listStatus` at `loading`. Set it to `ready` once the app has successfully loaded and installed the initial list state, including a confirmed empty list. Set it to `failed` on load failure. **Retry** sets it back to `loading` and restarts the load. `ApplyCommitted` delivers committed edits to apply. A quiet commit stream gives no information about initial load completion.
