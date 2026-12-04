@@ -43,6 +43,7 @@ pub type Result<T> = std::result::Result<T, RaftError>;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn every_error_message_has_a_next_step() {
@@ -63,11 +64,48 @@ mod tests {
             RaftError::NotValidator,
         ];
 
+        // Every variant must appear in `errors` above. A new variant fails to
+        // compile in `variant_index` until it gets an index, and then fails
+        // this check until a sample of it is added to `errors`.
+        let covered: BTreeSet<usize> = errors.iter().map(variant_index).collect();
+        assert_eq!(
+            covered,
+            (0..VARIANT_COUNT).collect::<BTreeSet<usize>>(),
+            "add a sample of every RaftError variant to this test"
+        );
+
         for error in errors {
             let message = error.to_string();
             assert!(!message.trim().is_empty(), "{error:?}");
             let (_, hint) = message.split_once(". Next step: ").expect(&message);
             assert!(!hint.trim().is_empty(), "{message}");
+            let hint = hint.to_lowercase();
+            assert!(
+                ACTION_CUES.iter().any(|cue| hint.contains(cue)),
+                "next-step hint has no action cue ({ACTION_CUES:?}): {message}"
+            );
+        }
+    }
+
+    /// Words that tell the caller what to do; each hint must contain one.
+    const ACTION_CUES: &[&str] = &["try", "check", "use", "send", "wait", "reconnect"];
+
+    const VARIANT_COUNT: usize = 10;
+
+    /// Exhaustive on purpose (no wildcard arm), so adding a variant forces
+    /// this test to be updated.
+    fn variant_index(error: &RaftError) -> usize {
+        match error {
+            RaftError::NotLeader { .. } => 0,
+            RaftError::ShuttingDown => 1,
+            RaftError::Storage(_) => 2,
+            RaftError::Transport(_) => 3,
+            RaftError::Serialization(_) => 4,
+            RaftError::MessageDecode(_) => 5,
+            RaftError::ChannelClosed => 6,
+            RaftError::InvalidCertificate(_) => 7,
+            RaftError::InvalidBlock(_) => 8,
+            RaftError::NotValidator => 9,
         }
     }
 }
