@@ -36,6 +36,18 @@ Suppose peer A renames a shared list to **Today** and peer B renames the same li
 
 If both peers agree to apply **Today** then **This week**, both end up with **This week**. If changing the order of shared actions can change your feature’s result, an ordered log lets peers apply those actions in the same order. See how peers apply a committed command locally in the [Raft quickstart](#raft-quickstart).
 
+### Move a shared item in one committed command
+
+Send one app-defined `MoveItem` command with `ClientPropose`.
+
+```text
+Before: Inbox = ["card-7"], Today = []
+MoveItem { itemId: "card-7", from: "Inbox", to: "Today" }
+After:  Inbox = [], Today = ["card-7"]
+```
+
+When handling `ApplyCommitted`, remove the item from the source and append it to the destination in one app state update. Render both lists only after the complete update. The item appears once in **Today** and moves there without briefly disappearing.
+
 ### Recover from a stale rename
 
 When handling `ApplyCommitted`, compare the command’s expected revision with the list’s current revision in the app’s deterministic application logic. Each peer makes the same decision from the committed command and current list state. A match changes the title and increments the revision. A mismatch returns a conflict and leaves both unchanged.
