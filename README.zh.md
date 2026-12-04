@@ -33,6 +33,8 @@
 
 在仓库根目录运行 `cargo run --offline --locked -p mistlib-consensus-core --example raft_first_commit`，即可看到三个内存节点应用同一条命令。参见[示例源码](mistlib-consensus-core/examples/raft_first_commit.rs)。
 
+`--offline` 要求 Cargo 已在本地缓存演示所需的依赖。刚检出仓库时，如果缺少依赖，Cargo 可能会在演示启动前报错并退出。遇到这种情况，请在联网时仅移除 `--offline`，保留 `--locked`，然后重新运行同一条命令。Cargo 会下载缺少的依赖并运行演示。
+
 每个节点会输出一行。
 
 ```text
