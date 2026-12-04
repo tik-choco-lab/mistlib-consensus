@@ -35,15 +35,52 @@ pub use mistlib_core::types::NodeId;
 
 #[cfg(all(test, not(target_family = "wasm")))]
 mod readme_tests {
-    fn exact_test_paths(readme: &str) -> Vec<&str> {
+    const READMES: [(&str, &str); 3] = [
+        ("README.md", include_str!("../../README.md")),
+        ("README.ja.md", include_str!("../../README.ja.md")),
+        ("README.zh.md", include_str!("../../README.zh.md")),
+    ];
+
+    fn commands<'a>(readme: &'a str, prefix: &'a str) -> impl Iterator<Item = &'a str> {
         readme
-            .lines()
+            .split('`')
+            .flat_map(str::lines)
             .map(str::trim)
-            .filter(|line| line.starts_with("cargo test ") && line.contains("--exact"))
+            .filter(move |line| line.starts_with(prefix))
+    }
+
+    #[test]
+    fn localized_quickstarts_name_existing_examples() {
+        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+        let mut missing = Vec::new();
+        for (name, readme) in READMES {
+            for command in commands(readme, "cargo run ") {
+                let mut args = command.split_whitespace().take_while(|arg| *arg != "--");
+                if args.any(|arg| arg == "--example") {
+                    let example = args.next().expect("missing README example name");
+                    if !examples.join(format!("{example}.rs")).is_file()
+                        && !examples.join(example).join("main.rs").is_file()
+                    {
+                        missing.push(format!("{name}: {example}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "README quickstarts name missing examples:\n{}",
+            missing.join("\n")
+        );
+    }
+
+    fn test_paths(readme: &str) -> Vec<&str> {
+        commands(readme, "cargo test ")
+            .filter(|line| *line != "cargo test --workspace")
             .map(|line| {
                 let words: Vec<_> = line.split_whitespace().collect();
                 match words.as_slice() {
-                    ["cargo", "test", "--offline", "--locked", "-p", "mistlib-consensus-core", "--lib", path, "--", "--exact"] => {
+                    ["cargo", "test", "--offline", "--locked", "-p", "mistlib-consensus-core", "--lib", path, "--", "--exact"]
+                    | ["cargo", "test", "--offline", "--locked", "-p", "mistlib-consensus-core", "--lib", path] => {
                         *path
                     }
                     _ => panic!("unexpected README quickstart command: {line}"),
@@ -54,17 +91,11 @@ mod readme_tests {
 
     #[test]
     fn localized_quickstarts_name_registered_tests() {
-        let paths = exact_test_paths(include_str!("../../README.md"));
-        assert!(!paths.is_empty(), "README.md has no exact quickstart tests");
-        for (name, readme) in [
-            ("README.ja.md", include_str!("../../README.ja.md")),
-            ("README.zh.md", include_str!("../../README.zh.md")),
-        ] {
-            assert_eq!(
-                paths,
-                exact_test_paths(readme),
-                "{name} differs from README.md"
-            );
+        let [(_, english), translations @ ..] = READMES;
+        let paths = test_paths(english);
+        assert!(!paths.is_empty(), "README.md has no named quickstart tests");
+        for (name, readme) in translations {
+            assert_eq!(paths, test_paths(readme), "{name} differs from README.md");
         }
 
         // List tests from this harness so module moves and renames are both detected.
