@@ -16,7 +16,9 @@ mistlib-consensus/
 
 The standard build contains Raft only. HotStuff is compiled when the
 `hotstuff` Cargo feature is enabled; everything about it below assumes that
-feature. See [`hotstuff-feature.md`](hotstuff-feature.md) for what the feature
+feature. A different BFT engine and a replaceable engine boundary are designed
+but not implemented; see [`bft-engine-design.ja.md`](bft-engine-design.ja.md)
+(Japanese). See [`hotstuff-feature.md`](hotstuff-feature.md) for what the feature
 gates and how it affects related repositories.
 
 Both engines follow the same sans-IO pattern. The Raft variants are

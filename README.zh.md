@@ -375,6 +375,9 @@ Raft 和可选的 HotStuff 引擎都是 sans-IO 的：一个不接触时钟、�
   Raft 论文的已知偏离
 - [`docs/hotstuff-feature.md`](docs/hotstuff-feature.md) —— `hotstuff` feature 的范围、迁移说明，
   以及对相关仓库的影响（英文）
+- [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md)、
+  [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) —— BFT 协议的比较与选型，
+  以及下一个 BFT 引擎的设计（尚未实现，日文）
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) —— HotStuff 投票规则、3-chain 提交、
   安全性论证与 v1 限制
 

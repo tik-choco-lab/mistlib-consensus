@@ -382,6 +382,9 @@ driver that owns the timers and the event loop.
   known deviations from the Raft paper
 - [`docs/hotstuff-feature.md`](docs/hotstuff-feature.md) — what the `hotstuff` feature gates,
   migration notes, and the impact on related repositories
+- [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md) and
+  [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — comparison of BFT protocols and the
+  design of the next BFT engine, not implemented yet (Japanese)
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff voting rules, the 3-chain
   commit, safety argument, and v1 limitations
 

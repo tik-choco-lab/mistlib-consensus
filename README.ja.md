@@ -383,6 +383,9 @@ Raft も、任意の HotStuff エンジンも sans-IO です。クロックも�
   からの既知の逸脱
 - [`docs/hotstuff-feature.md`](docs/hotstuff-feature.md) — `hotstuff` feature の対象、移行方法、
   関連リポジトリへの影響（英語）
+- [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md)、
+  [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — BFT 方式の比較と選定、
+  次の BFT エンジンの設計（未実装）
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff の投票規則、3-chain コミット、
   安全性の議論、v1 の制限
 

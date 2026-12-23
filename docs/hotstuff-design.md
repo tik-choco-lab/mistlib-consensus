@@ -31,6 +31,8 @@ mirrors the established architecture:
 Patent research and a claim-by-claim technical comparison with this engine are
 recorded in [hotstuff-patents.ja.md](hotstuff-patents.ja.md) (Japanese). Revisit
 it before changing voting, view change, certificates, locking, or commit rules.
+The engine chosen to be built next, and why, is in
+[bft-selection.ja.md](bft-selection.ja.md) (Japanese).
 
 ## Algorithm: chained (event-driven) HotStuff
 
