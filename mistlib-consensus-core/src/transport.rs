@@ -76,7 +76,9 @@ impl L1Notifier for MistTransport {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "hotstuff")]
     use crate::hotstuff::message::{BlockHash, HotStuffMessage};
+    #[cfg(feature = "hotstuff")]
     use crate::hotstuff::transport::HotStuffMistTransport;
     use bytes::Bytes;
 
@@ -101,6 +103,20 @@ mod tests {
         }
     }
 
+    #[test]
+    fn undecodable_bytes_suggest_consensus_mode_mismatch() {
+        let (raft, _raft_rx) = MistTransport::new(Arc::new(ReceiveOnlyTransport));
+        // No RaftMessage variant has this discriminant.
+        let error = raft
+            .handle_incoming(&NodeId("peer".into()), &[0xff; 4])
+            .unwrap_err();
+        assert!(matches!(error, RaftError::MessageDecode(_)));
+        assert!(error
+            .to_string()
+            .contains("possible consensus-mode mismatch"));
+    }
+
+    #[cfg(feature = "hotstuff")]
     #[test]
     fn cross_mode_decode_failures_suggest_consensus_mode_mismatch() {
         let inner = Arc::new(ReceiveOnlyTransport);

@@ -1,16 +1,19 @@
-//! Platform-agnostic consensus implementations — Raft for trusted P2P
-//! meshes ([`mode::ConsensusMode::Trusted`]) and chained HotStuff for
-//! untrusted, Byzantine-prone meshes ([`mode::ConsensusMode::Untrusted`])
-//! — built on top of
-//! `mistlib-core`'s [`AsyncRuntime`](mistlib_core::runtime::AsyncRuntime)
+//! Platform-agnostic Raft consensus for trusted P2P meshes
+//! ([`mode::ConsensusMode::Trusted`]), built on top of `mistlib-core`'s [`AsyncRuntime`](mistlib_core::runtime::AsyncRuntime)
 //! and `L1Transport` abstractions. Compiles for native targets and for
 //! `wasm32-unknown-unknown`.
 //!
-//! See `docs/architecture.md` for an architecture overview and
+//! The `hotstuff` Cargo feature, off by default, adds a chained HotStuff
+//! engine (`hotstuff` module, `ConsensusMode::Untrusted`) kept for
+//! comparison and evaluation.
+//!
+//! See `docs/architecture.md` for an architecture overview,
+//! `docs/hotstuff-feature.md` for what the feature gates, and
 //! `docs/hotstuff-design.md` for the HotStuff protocol design.
 
 pub mod config;
 pub mod error;
+#[cfg(feature = "hotstuff")]
 pub mod hotstuff;
 pub mod message;
 pub mod mode;
@@ -21,9 +24,10 @@ pub mod transport;
 
 pub use config::RaftConfig;
 pub use error::{ConsensusError, RaftError, Result};
-pub use hotstuff::{CommittedCommand, HotStuffNode};
+#[cfg(feature = "hotstuff")]
+pub use hotstuff::HotStuffNode;
 pub use message::{LogEntry, RaftMessage};
-pub use mode::{ConsensusMode, ConsensusNode};
+pub use mode::{CommittedCommand, ConsensusMode, ConsensusNode};
 pub use node::{RaftApplied, RaftNode};
 pub use state::{Event, Output, RaftState, Role};
 pub use storage::{MemoryStorage, RaftMembership, RaftSnapshot, RaftStorage};
@@ -95,7 +99,7 @@ mod readme_tests {
 
     fn test_paths(readme: &str) -> Vec<&str> {
         commands(readme, "cargo test ")
-            .filter(|line| *line != "cargo test --workspace")
+            .filter(|line| !line.starts_with("cargo test --workspace"))
             .map(|line| {
                 let words: Vec<_> = line.split_whitespace().collect();
                 match words.as_slice() {

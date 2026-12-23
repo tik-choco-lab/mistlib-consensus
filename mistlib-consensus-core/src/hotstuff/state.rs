@@ -88,15 +88,9 @@ pub enum Event {
     },
 }
 
-/// A command that reached the 3-chain commit point, in execution order.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommittedCommand {
-    /// Global, gapless execution sequence starting at 1.
-    pub sequence: u64,
-    /// View of the block that carried the command.
-    pub view: ViewNumber,
-    pub command: Vec<u8>,
-}
+// Emitted here once a command reaches the 3-chain commit point. Shared with
+// the Raft side of the mode facade, so it is defined outside this module.
+pub use crate::mode::CommittedCommand;
 
 /// Effects the driver must carry out.
 #[derive(Debug, Clone, PartialEq, Eq)]

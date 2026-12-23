@@ -4,27 +4,49 @@ version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
 
+[features]
+default = []
+# Chained HotStuff engine, kept for comparison and evaluation. Opt-in: the
+# default build is Raft-only. See docs/hotstuff-feature.md.
+hotstuff = ["dep:ed25519-dalek", "dep:sha2"]
+
 [dependencies]
 mistlib-core = { git = "https://github.com/tik-choco-lab/mistlib.git", tag = "v0.7.1" }
 serde = { version = "1.0", features = ["derive"] }
-bytes = { version = "1.0", features = ["serde"] }
 async-trait = "0.1"
 thiserror = "2.0"
 bincode = "1.3"
 rand = "0.8"
-sha2 = "0.10"
-ed25519-dalek = { version = "2", features = ["rand_core"] }
 tracing = "0.1"
 web-time = "1.1.0"
 tokio = { version = "1.0", default-features = false, features = ["sync", "macros"] }
+sha2 = { version = "0.10", optional = true }
+ed25519-dalek = { version = "2", features = ["rand_core"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2", features = ["js"] }
 
 [dev-dependencies]
+bytes = "1.0"
 tokio = { version = "1.0", features = ["full"] }
 futures = "0.3"
 
 [[example]]
 name = "raft_first_commit"
 test = true
+
+[[example]]
+name = "hotstuff_first_commit"
+required-features = ["hotstuff"]
+
+[[test]]
+name = "hotstuff_cluster"
+required-features = ["hotstuff"]
+
+[[test]]
+name = "hotstuff_liveness"
+required-features = ["hotstuff"]
+
+[[test]]
+name = "hotstuff_validator_warning"
+required-features = ["hotstuff"]

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 const DOCS: &[&str] = &[
     "docs/architecture.md",
     "docs/hotstuff-design.md",
+    "docs/hotstuff-feature.md",
     "docs/hotstuff-patents.ja.md",
 ];
 

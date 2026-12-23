@@ -9,10 +9,15 @@ limitations — see [`hotstuff-design.md`](hotstuff-design.md).
 ```
 mistlib-consensus/
 ├── mistlib-consensus-core    # Raft + HotStuff cores (pure, async-driven, platform-agnostic)
-│   └── src/hotstuff/         # chained HotStuff BFT engine (state, node, crypto, storage, transport)
+│   └── src/hotstuff/         # chained HotStuff BFT engine, `hotstuff` feature only
 ├── mistlib-consensus-native  # TokioRuntime + native startup helpers
 └── mistlib-consensus-wasm    # WasmRuntime + wasm-bindgen FFI wrappers
 ```
+
+The standard build contains Raft only. HotStuff is compiled when the
+`hotstuff` Cargo feature is enabled; everything about it below assumes that
+feature. See [`hotstuff-feature.md`](hotstuff-feature.md) for what the feature
+gates and how it affects related repositories.
 
 Both engines follow the same sans-IO pattern. The Raft variants are
 described below; the HotStuff counterparts mirror them one-for-one
@@ -136,6 +141,8 @@ node.start();
   `tests/cluster_advanced.rs`, `tests/hotstuff_cluster.rs` — leader
   failover/silence, partitions, an end-to-end Ed25519-signed HotStuff
   run, and the mode facade; all `#[cfg(not(target_arch = "wasm32"))]`).
+  The `hotstuff_*` tests need `--features hotstuff`; `tests/raft_facade.rs`
+  checks the Raft side of the facade with and without it.
 - `mistlib-consensus-native`: a smoke test that a single-node cluster
   becomes leader and `propose` succeeds (`tests/smoke.rs`).
 

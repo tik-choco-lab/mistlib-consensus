@@ -2,7 +2,7 @@
 
 # mistlib-consensus
 
-**面向点对点网格的复制状态机 —— 信得过对等节点就用 Raft，信不过就用 HotStuff。**
+**面向点对点网格的复制状态机 —— 基于 Raft。**
 
 [![status](https://img.shields.io/badge/status-experimental-orange)](#状态)
 [![engine](https://img.shields.io/badge/mistlib-v0.7.1-2f6feb)](https://github.com/tik-choco-lab/mistlib)
@@ -24,7 +24,7 @@
 | 节点可能出现的故障 | 入门示例 |
 | --- | --- |
 | 可能崩溃，但在正常运行时遵循协议 | [Raft 快速入门](#raft-quickstart) |
-| 可能违反协议，例如发送相互矛盾的投票 | [HotStuff 快速入门](#hotstuff-quickstart)。要测试能否容忍 1 个拜占庭故障，需要 **至少 4 个不同的验证者**，包括本地节点。 |
+| 可能违反协议，例如发送相互矛盾的投票 | 标准构建不支持这种情况。实验性的 HotStuff 引擎以[可选 feature](#hotstuff-quickstart) 的形式提供，用于比较和评估。 |
 
 ## 什么时候需要有序日志？
 
@@ -85,8 +85,8 @@ cargo run --offline --locked -p mistlib-consensus-core --example shared_list_ret
 
 ## 如何选择共识模式
 
-- 如果你信任对等节点会遵循协议，但部分节点可能崩溃或离线，请选择 **Raft**（`ConsensusMode::Trusted`）。
-- 如果部分对等节点可能有恶意行为，请评估 **HotStuff**（`ConsensusMode::Untrusted`）。
+- 开发应用时请使用 **Raft**（`ConsensusMode::Trusted`）。它是标准构建中唯一的引擎，前提是对等节点遵循协议，但允许部分节点崩溃或离线。
+- 只有在比较引擎，或研究存在恶意节点时的行为时，才启用 **HotStuff**（`ConsensusMode::Untrusted`）。它需要默认关闭的 Cargo feature `hotstuff`。详见[该 feature 的影响](docs/hotstuff-feature.md)。
 
 > [!WARNING]
 > 本项目属实验性质，未经过安全审计。在依赖它之前，请先阅读[状态](#状态)。
@@ -159,15 +159,17 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recr
 
 <a name="hotstuff-quickstart"></a>
 
-## 快速入门：在 HotStuff 中提交第一条命令
+## 可选：试用 HotStuff 引擎
+
+HotStuff 不包含在标准构建中。本节的命令和代码需要启用 `hotstuff` feature。
 
 在仓库根目录运行以下命令，即可看到四个内存验证者应用同一条命令。
 
 ```sh
-cargo run --offline --locked -p mistlib-consensus-core --example hotstuff_first_commit
+cargo run --offline --locked -p mistlib-consensus-core --features hotstuff --example hotstuff_first_commit
 ```
 
-此示例使用 `NoopCrypto` 进行本地模拟。
+此示例使用 `NoopCrypto` 进行本地模拟。要测试能否容忍 1 个拜占庭故障，需要**至少 4 个不同的验证者**，包括本地节点。
 
 ### 检查 HotStuff 验证者配置
 
@@ -192,10 +194,10 @@ cargo run --offline --locked -p mistlib-consensus-core --example hotstuff_first_
 
 ## 共识模式
 
-| 模式 | 故障模型 | 引擎 | 适用场景 |
+| 模式 | 故障模型 | 引擎 | 可用条件 |
 | --- | --- | --- | --- |
-| `ConsensusMode::Trusted` | 崩溃故障 (CFT)，容忍 `f = floor((n-1)/2)` | Raft | 由你自己运维的对等节点组成的网格 |
-| `ConsensusMode::Untrusted` | 拜占庭故障 (BFT)，容忍 `f = floor((n-1)/3)` | chained HotStuff | 对等节点可能说谎的网格 |
+| `ConsensusMode::Trusted` | 崩溃故障 (CFT)，容忍 `f = floor((n-1)/2)` | Raft | 标准构建 |
+| `ConsensusMode::Untrusted` | 拜占庭故障 (BFT)，容忍 `f = floor((n-1)/3)` | chained HotStuff | `hotstuff` feature |
 
 表格和快速入门中的术语见[共识术语表](#共识术语表)。
 
@@ -232,6 +234,12 @@ mistlib-consensus-core = { git = "https://github.com/tik-choco-lab/mistlib-conse
 目前尚未打过发布标签，如需可重现的构建请固定 `rev`。引擎本身会作为
 [mistlib](https://github.com/tik-choco-lab/mistlib) 的标签固定依赖一并引入，无需另行准备。
 
+这样只会引入 Raft。如需评估 HotStuff，请启用对应的 feature：
+
+```toml
+mistlib-consensus-core = { git = "https://github.com/tik-choco-lab/mistlib-consensus.git", rev = "<commit>", features = ["hotstuff"] }
+```
+
 ## 用法
 
 ```rust
@@ -247,8 +255,10 @@ let raft = RaftNode::new(
     MemoryStorage::new(),
 );
 raft.start();
-let node = ConsensusNode::trusted(raft);
+let node: ConsensusNode<MemoryStorage> = ConsensusNode::trusted(raft);
 ```
+
+启用 `hotstuff` feature 后，同一门面也可以包装 HotStuff 节点：
 
 ```rust
 use mistlib_consensus_core::hotstuff::{
@@ -293,8 +303,8 @@ while let Some(cmd) = committed.recv().await {
 
 在两种模式下，`sequence` 都从 1 开始且没有空洞。
 
-面向测试或半可信网格，`NoopCrypto` 在保留 HotStuff 确定性领导者轮换的同时关闭签名校验。它会让
-引擎失去拜占庭容错能力 —— 不要用它来掩盖密钥分发上的问题。
+启用 `hotstuff` feature 后，测试或半可信网格可以使用 `NoopCrypto`。它在保留 HotStuff
+确定性领导者轮换的同时关闭签名校验，但会让引擎失去拜占庭容错能力 —— 不要用它来掩盖密钥分发上的问题。
 
 ## 配置
 
@@ -306,7 +316,7 @@ Raft 计时 —— `RaftConfig`：
 | `election_timeout_max_ms` | `300` | 同一超时的上界 |
 | `heartbeat_interval_ms` | `50` | 领导者心跳间隔；应远小于选举超时下界 |
 
-HotStuff 起搏器 —— `PacemakerConfig`：
+HotStuff 起搏器 —— `PacemakerConfig`（`hotstuff` feature）：
 
 | 键 | 默认值 | 含义 |
 | --- | --- | --- |
@@ -349,7 +359,8 @@ const index = await node.propose(new TextEncoder().encode("hello"));
 ## 从源码构建
 
 ```sh
-cargo test --workspace
+cargo test --workspace                      # 标准构建（仅 Raft）
+cargo test --workspace --features hotstuff  # 包含 HotStuff 引擎
 
 rustup target add wasm32-unknown-unknown
 cd mistlib-consensus-wasm && wasm-pack build --target web --release
@@ -357,11 +368,13 @@ cd mistlib-consensus-wasm && wasm-pack build --target web --release
 
 ## 架构
 
-两个引擎都是 sans-IO 的：一个不接触时钟、网络与 async 的纯状态机，外面包一层持有定时器和事件
+Raft 和可选的 HotStuff 引擎都是 sans-IO 的：一个不接触时钟、网络与 async 的纯状态机，外面包一层持有定时器和事件
 循环的驱动。
 
 - [`docs/architecture.md`](docs/architecture.md) —— crate 布局、四个层次、适配器，以及相对
   Raft 论文的已知偏离
+- [`docs/hotstuff-feature.md`](docs/hotstuff-feature.md) —— `hotstuff` feature 的范围、迁移说明，
+  以及对相关仓库的影响（英文）
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) —— HotStuff 投票规则、3-chain 提交、
   安全性论证与 v1 限制
 

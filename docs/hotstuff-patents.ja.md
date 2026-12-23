@@ -194,10 +194,13 @@ replica がいる場合の条件文の扱いも、専門家の確認が要る。
 
 次の内容は設計の出発点で、非侵害を保証しない。
 
-- **分離**: `hotstuff` モジュールは `mistlib-consensus-core` に常に含まれ、
-  Cargo feature で外せない。`mistlib-consensus-wasm` も `HotStuffTransport` を
-  実装している。実行時に `Trusted` を選んでも、コードは配布物に残り得る。
-  記憶媒体の請求項があるため、実行だけでなくビルドと配布の単位での分離を検討する。
+- **分離**: 照合した commit `22d59c3` では、`hotstuff` モジュールが
+  `mistlib-consensus-core` に常に含まれ、`mistlib-consensus-wasm` も
+  `HotStuffTransport` を実装していた。記憶媒体の請求項があるため、2026-12-23 に
+  ビルドの単位で分離した。Cargo feature `hotstuff` を有効にしない限り、3 つの
+  クレートのビルドに HotStuff は入らない（[詳細](hotstuff-feature.md)）。
+  ソースと Git 履歴、以前の commit からの成果物には残る。分離後の公開や配布の評価は、
+  下の確認事項のままで、結論は出していない。照合表の対象は feature を有効にした構成。
 - **代替方式**: US10713133B2 と US11620195B2 に対しては、「新リーダーが最上位の
   証明書を 1 つ選び、提案に載せて全員へ送る」手順そのものが検討対象になる。
   ロック、コミット、署名形式だけの変更では、この対応は残る。

@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use js_sys::{Function, Uint8Array};
+#[cfg(feature = "hotstuff")]
 use mistlib_consensus_core::hotstuff::{HotStuffMessage, HotStuffTransport};
 use mistlib_consensus_core::{NodeId, RaftError, RaftMessage, RaftTransport, Result};
 use std::cell::RefCell;
@@ -56,6 +57,7 @@ impl RaftTransport for CallbackTransport {
 
 // Rust embedders can drive HotStuff on wasm with the same opaque byte
 // callback. The existing wasm-bindgen node facade remains Raft-specific.
+#[cfg(feature = "hotstuff")]
 #[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
 #[cfg_attr(not(target_arch = "wasm32"), async_trait)]
 impl HotStuffTransport for CallbackTransport {

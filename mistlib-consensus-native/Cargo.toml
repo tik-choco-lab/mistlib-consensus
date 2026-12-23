@@ -4,13 +4,14 @@ version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
 
+[features]
+default = []
+# Re-exports the opt-in HotStuff engine from the core crate.
+hotstuff = ["mistlib-consensus-core/hotstuff"]
+
 [dependencies]
 mistlib-consensus-core = { path = "../mistlib-consensus-core" }
 mistlib-core = { git = "https://github.com/tik-choco-lab/mistlib.git", tag = "v0.7.1" }
 async-trait = "0.1"
 tokio = { version = "1", features = ["full"] }
 web-time = "1.1.0"
-tracing = "0.1"
-
-[dev-dependencies]
-bytes = "1.0"

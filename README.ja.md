@@ -2,7 +2,7 @@
 
 # mistlib-consensus
 
-**P2P メッシュのための複製ステートマシン — ピアを信頼できるなら Raft、できないなら HotStuff。**
+**P2P メッシュのための複製ステートマシン — Raft ベース。**
 
 [![status](https://img.shields.io/badge/status-experimental-orange)](#ステータス)
 [![engine](https://img.shields.io/badge/mistlib-v0.7.1-2f6feb)](https://github.com/tik-choco-lab/mistlib)
@@ -25,7 +25,7 @@ P2P メッシュでは各ノードが世界の複製を持ち、複製はやが�
 | ピアに想定される障害 | 最初に試す例 |
 | --- | --- |
 | クラッシュすることはあっても、それ以外はプロトコルに従う | [Raft のクイックスタート](#raft-quickstart) |
-| 矛盾する投票を送るなど、プロトコルに違反することがある | [HotStuff のクイックスタート](#hotstuff-quickstart)。ビザンチン障害 1 件への耐性を試すには、ローカルノードを含めて **異なるバリデータが少なくとも 4 つ**必要です。 |
+| 矛盾する投票を送るなど、プロトコルに違反することがある | 標準ビルドは対応していません。比較・評価用に、実験的な HotStuff エンジンを[追加の feature](#hotstuff-quickstart) として用意しています。 |
 
 ## 順序付きログが必要になるのはいつか
 
@@ -86,8 +86,8 @@ cargo run --offline --locked -p mistlib-consensus-core --example shared_list_ret
 
 ## 合意モードの選び方
 
-- ピアがプロトコルに従うと信頼でき、一部がクラッシュしたりオフラインになったりする可能性がある場合は、**Raft**（`ConsensusMode::Trusted`）を選びます。
-- 一部のピアが悪意のある動作をする可能性がある場合は、**HotStuff**（`ConsensusMode::Untrusted`）を評価します。
+- アプリの開発には **Raft**（`ConsensusMode::Trusted`）を使います。標準ビルドに含まれる唯一のエンジンです。ピアがプロトコルに従うことを前提とし、一部のクラッシュやオフラインには耐えられます。
+- エンジンの比較や、悪意のあるピアがいる場合の動作の研究には、**HotStuff**（`ConsensusMode::Untrusted`）を有効にできます。既定で無効の Cargo feature `hotstuff` が必要です。詳しくは [feature で変わる内容](docs/hotstuff-feature.md)を参照してください。
 
 > [!WARNING]
 > 実験的な実装であり、セキュリティ監査を受けていません。依存する前に
@@ -161,15 +161,17 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recr
 
 <a name="hotstuff-quickstart"></a>
 
-## クイックスタート：HotStuff で最初のコマンドをコミット
+## 任意：HotStuff エンジンを試す
+
+HotStuff は標準ビルドに含まれません。この節のコマンドとコードには `hotstuff` feature が必要です。
 
 リポジトリのルートから次のコマンドを実行すると、メモリ内の 4 台のバリデータが同じコマンドを適用する様子を確認できます。
 
 ```sh
-cargo run --offline --locked -p mistlib-consensus-core --example hotstuff_first_commit
+cargo run --offline --locked -p mistlib-consensus-core --features hotstuff --example hotstuff_first_commit
 ```
 
-この例ではローカルシミュレーションに `NoopCrypto` を使用します。
+この例ではローカルシミュレーションに `NoopCrypto` を使用します。ビザンチン障害 1 件への耐性を試すには、ローカルノードを含めて**異なるバリデータが少なくとも 4 つ**必要です。
 
 ### HotStuff のバリデータ設定を確認する
 
@@ -194,10 +196,10 @@ cargo run --offline --locked -p mistlib-consensus-core --example hotstuff_first_
 
 ## 合意モード
 
-| モード | 障害モデル | エンジン | 用途 |
+| モード | 障害モデル | エンジン | 利用条件 |
 | --- | --- | --- | --- |
-| `ConsensusMode::Trusted` | クラッシュ障害 (CFT)、`f = floor((n-1)/2)` まで許容 | Raft | 自分で運用するピアだけのメッシュ |
-| `ConsensusMode::Untrusted` | ビザンチン障害 (BFT)、`f = floor((n-1)/3)` まで許容 | chained HotStuff | ピアが嘘をつきうるメッシュ |
+| `ConsensusMode::Trusted` | クラッシュ障害 (CFT)、`f = floor((n-1)/2)` まで許容 | Raft | 標準ビルド |
+| `ConsensusMode::Untrusted` | ビザンチン障害 (BFT)、`f = floor((n-1)/3)` まで許容 | chained HotStuff | `hotstuff` feature |
 
 表やクイックスタートに出てくる用語は[合意用語集](#合意用語集)を参照してください。
 
@@ -236,6 +238,12 @@ mistlib-consensus-core = { git = "https://github.com/tik-choco-lab/mistlib-conse
 エンジン本体は [mistlib](https://github.com/tik-choco-lab/mistlib) のタグ固定依存として一緒に
 入ります。ほかに用意するものはありません。
 
+この指定で入るのは Raft だけです。HotStuff を評価する場合は feature を有効にします。
+
+```toml
+mistlib-consensus-core = { git = "https://github.com/tik-choco-lab/mistlib-consensus.git", rev = "<commit>", features = ["hotstuff"] }
+```
+
 ## 使い方
 
 ```rust
@@ -251,8 +259,10 @@ let raft = RaftNode::new(
     MemoryStorage::new(),
 );
 raft.start();
-let node = ConsensusNode::trusted(raft);
+let node: ConsensusNode<MemoryStorage> = ConsensusNode::trusted(raft);
 ```
+
+`hotstuff` feature を有効にすると、同じファサードで HotStuff ノードも扱えます。
 
 ```rust
 use mistlib_consensus_core::hotstuff::{
@@ -297,8 +307,8 @@ while let Some(cmd) = committed.recv().await {
 
 `sequence` はどちらのモードでも 1 から始まる連番で、欠番はありません。
 
-テストや準信頼メッシュ向けに、`NoopCrypto` は HotStuff の決定的なリーダーローテーションを
-保ったまま署名検証を無効化します。これはエンジンをビザンチン耐性のないものにするので、鍵配布の
+`hotstuff` feature では、テストや準信頼メッシュ向けに `NoopCrypto` も使えます。HotStuff の
+決定的なリーダーローテーションを保ったまま署名検証を無効化します。エンジンをビザンチン耐性のないものにするので、鍵配布の
 問題を黙らせる目的で使わないでください。
 
 ## 設定
@@ -311,7 +321,7 @@ Raft のタイミング — `RaftConfig`:
 | `election_timeout_max_ms` | `300` | 同じくその上限 |
 | `heartbeat_interval_ms` | `50` | リーダーのハートビート間隔。選挙タイムアウト下限より十分小さくすること |
 
-HotStuff のペースメーカ — `PacemakerConfig`:
+HotStuff のペースメーカ — `PacemakerConfig`（`hotstuff` feature）:
 
 | キー | 既定値 | 意味 |
 | --- | --- | --- |
@@ -357,7 +367,8 @@ const index = await node.propose(new TextEncoder().encode("hello"));
 ## ソースからのビルド
 
 ```sh
-cargo test --workspace
+cargo test --workspace                      # 標準ビルド（Raft のみ）
+cargo test --workspace --features hotstuff  # HotStuff エンジンを含む
 
 rustup target add wasm32-unknown-unknown
 cd mistlib-consensus-wasm && wasm-pack build --target web --release
@@ -365,11 +376,13 @@ cd mistlib-consensus-wasm && wasm-pack build --target web --release
 
 ## アーキテクチャ
 
-両エンジンとも sans-IO です。クロックもネットワークも async も持たない純粋なステートマシンを、
+Raft も、任意の HotStuff エンジンも sans-IO です。クロックもネットワークも async も持たない純粋なステートマシンを、
 タイマーとイベントループを所有するドライバが包みます。
 
 - [`docs/architecture.md`](docs/architecture.md) — クレート構成、4つの層、アダプタ、Raft 論文
   からの既知の逸脱
+- [`docs/hotstuff-feature.md`](docs/hotstuff-feature.md) — `hotstuff` feature の対象、移行方法、
+  関連リポジトリへの影響（英語）
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff の投票規則、3-chain コミット、
   安全性の議論、v1 の制限
 

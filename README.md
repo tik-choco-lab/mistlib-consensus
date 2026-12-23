@@ -2,7 +2,7 @@
 
 # mistlib-consensus
 
-**Replicated state machines for peer-to-peer meshes — Raft when you trust the peers, HotStuff when you don't.**
+**Replicated state machines for peer-to-peer meshes — built on Raft.**
 
 [![status](https://img.shields.io/badge/status-experimental-orange)](#status)
 [![engine](https://img.shields.io/badge/mistlib-v0.7.1-2f6feb)](https://github.com/tik-choco-lab/mistlib)
@@ -25,7 +25,7 @@ native, so the same consensus runs in a browser tab and on a server.
 | If your peers… | Start with |
 | --- | --- |
 | May crash but otherwise follow the protocol | [Raft quickstart](#raft-quickstart) |
-| May break the protocol, for example by sending conflicting votes | [HotStuff quickstart](#hotstuff-quickstart). To test tolerance of one Byzantine fault, use **at least 4 distinct validators**, including the local node. |
+| May break the protocol, for example by sending conflicting votes | The standard build does not cover this case. An experimental HotStuff engine is available as an [opt-in feature](#hotstuff-quickstart) for comparison and evaluation. |
 
 ## When do you need an ordered log?
 
@@ -86,8 +86,8 @@ Start the app-owned `listStatus` at `loading`. Set it to `ready` once the app ha
 
 ## Choose a consensus mode
 
-- **Choose Raft** (`ConsensusMode::Trusted`) if you trust your peers to follow the protocol and some may crash or go offline.
-- **Evaluate HotStuff** (`ConsensusMode::Untrusted`) if some peers may behave maliciously.
+- **Use Raft** (`ConsensusMode::Trusted`) to build your app. It is the only engine in the standard build. It assumes your peers follow the protocol, though some may crash or go offline.
+- **Enable HotStuff** (`ConsensusMode::Untrusted`) only to compare engines or study behavior with malicious peers. It needs the `hotstuff` Cargo feature, which is off by default. See [what the feature changes](docs/hotstuff-feature.md).
 
 > [!WARNING]
 > Experimental and not security-audited. Read [Status](#status) before relying on it.
@@ -160,15 +160,17 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recr
 
 <a name="hotstuff-quickstart"></a>
 
-## Quickstart: your first HotStuff commit
+## Optional: try the HotStuff engine
+
+HotStuff is not part of the standard build. The commands and code in this section need the `hotstuff` feature.
 
 Run this from the repository root to see four in-memory validators apply the same command.
 
 ```sh
-cargo run --offline --locked -p mistlib-consensus-core --example hotstuff_first_commit
+cargo run --offline --locked -p mistlib-consensus-core --features hotstuff --example hotstuff_first_commit
 ```
 
-The example uses `NoopCrypto` for the local simulation.
+The example uses `NoopCrypto` for the local simulation. To test tolerance of one Byzantine fault, use **at least 4 distinct validators**, including the local node.
 
 ### Check your HotStuff validator setup
 
@@ -193,10 +195,10 @@ For a pending-state example, include an app-generated action ID in the encoded `
 
 ## Consensus modes
 
-| Mode | Fault model | Engine | Use case |
+| Mode | Fault model | Engine | Availability |
 | --- | --- | --- | --- |
-| `ConsensusMode::Trusted` | crash faults (CFT), tolerates `f = floor((n-1)/2)` | Raft | a mesh whose peers you run |
-| `ConsensusMode::Untrusted` | Byzantine faults (BFT), tolerates `f = floor((n-1)/3)` | chained HotStuff | a mesh where peers may lie |
+| `ConsensusMode::Trusted` | crash faults (CFT), tolerates `f = floor((n-1)/2)` | Raft | standard build |
+| `ConsensusMode::Untrusted` | Byzantine faults (BFT), tolerates `f = floor((n-1)/3)` | chained HotStuff | `hotstuff` feature |
 
 See the [consensus glossary](#consensus-glossary) for terms used in the table and quickstarts.
 
@@ -235,6 +237,12 @@ No releases are tagged yet, so pin a `rev` if you want a reproducible build. The
 along as a pinned tag of [mistlib](https://github.com/tik-choco-lab/mistlib) — nothing else to
 install.
 
+This gives you Raft only. To evaluate HotStuff, enable its feature:
+
+```toml
+mistlib-consensus-core = { git = "https://github.com/tik-choco-lab/mistlib-consensus.git", rev = "<commit>", features = ["hotstuff"] }
+```
+
 ## Usage
 
 ```rust
@@ -250,8 +258,10 @@ let raft = RaftNode::new(
     MemoryStorage::new(),
 );
 raft.start();
-let node = ConsensusNode::trusted(raft);
+let node: ConsensusNode<MemoryStorage> = ConsensusNode::trusted(raft);
 ```
+
+With the `hotstuff` feature enabled, the same facade can wrap a HotStuff node:
 
 ```rust
 use mistlib_consensus_core::hotstuff::{
@@ -296,8 +306,8 @@ while let Some(cmd) = committed.recv().await {
 
 `sequence` is gapless and starts at 1, in both modes.
 
-For tests or semi-trusted meshes, `NoopCrypto` disables signature checking while keeping
-HotStuff's deterministic leader rotation. It makes the engine non-Byzantine-tolerant — do not
+With the `hotstuff` feature, `NoopCrypto` serves tests and semi-trusted meshes. It disables
+signature checking while keeping HotStuff's deterministic leader rotation. It makes the engine non-Byzantine-tolerant — do not
 reach for it to silence a key-distribution problem.
 
 ## Configuration
@@ -310,7 +320,7 @@ Raft timing — `RaftConfig`:
 | `election_timeout_max_ms` | `300` | Upper bound of the same |
 | `heartbeat_interval_ms` | `50` | Leader heartbeat interval; keep it well below the minimum election timeout |
 
-HotStuff pacemaker — `PacemakerConfig`:
+HotStuff pacemaker — `PacemakerConfig` (`hotstuff` feature):
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -356,7 +366,8 @@ const index = await node.propose(new TextEncoder().encode("hello"));
 ## Building from source
 
 ```sh
-cargo test --workspace
+cargo test --workspace                      # Raft only, the standard build
+cargo test --workspace --features hotstuff  # with the HotStuff engine
 
 rustup target add wasm32-unknown-unknown
 cd mistlib-consensus-wasm && wasm-pack build --target web --release
@@ -364,11 +375,13 @@ cd mistlib-consensus-wasm && wasm-pack build --target web --release
 
 ## Architecture
 
-Both engines are sans-IO: a pure state machine with no clock, network or async, wrapped by a
+Raft and the optional HotStuff engine are both sans-IO: a pure state machine with no clock, network or async, wrapped by a
 driver that owns the timers and the event loop.
 
 - [`docs/architecture.md`](docs/architecture.md) — crate layout, the four layers, adapters, and
   known deviations from the Raft paper
+- [`docs/hotstuff-feature.md`](docs/hotstuff-feature.md) — what the `hotstuff` feature gates,
+  migration notes, and the impact on related repositories
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff voting rules, the 3-chain
   commit, safety argument, and v1 limitations
 

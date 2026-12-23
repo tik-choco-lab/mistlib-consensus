@@ -1,5 +1,9 @@
 # HotStuff / Consensus-Mode Design
 
+> HotStuff is compiled only with the `hotstuff` Cargo feature, which is off by
+> default. This document describes a build with the feature enabled. See
+> [hotstuff-feature.md](hotstuff-feature.md).
+
 Goal: `mistlib-consensus` supports two consensus modes selected at node
 construction time:
 
@@ -247,8 +251,11 @@ is out of scope for v1). Changing `n` changes `quorum` immediately.
 ```rust
 pub enum ConsensusMode { Trusted, Untrusted }
 pub struct CommittedCommand { pub sequence: u64, pub view: u64, pub command: Vec<u8> }
-pub enum ConsensusNode<S: RaftStorage, B: BlockStore, C: CryptoProvider> { ... }
+pub enum ConsensusNode<S: RaftStorage, B: BlockStore = MemoryBlockStore, C: CryptoProvider = NoopCrypto> { ... }
 ```
+Without the feature the facade is `ConsensusNode<S: RaftStorage>` and only the
+`Trusted` mode exists.
+
 Unified API: `propose`, `subscribe_committed` (forwarding task maps
 Raft `LogEntry { term→view, index→sequence }`; HotStuff assigns a
 monotonically increasing execution sequence), `is_leader`, `leader_hint`,

@@ -34,8 +34,10 @@ pub enum RaftError {
     NotValidator,
 }
 
-/// Alias for readers coming from the consensus-mode facade; both the
-/// Raft and HotStuff engines share this error type.
+/// Alias for readers coming from the consensus-mode facade; every engine
+/// shares this error type. The certificate, block and validator variants are
+/// only produced with the `hotstuff` feature but always exist, so enabling it
+/// never changes which arms a `match` needs.
 pub type ConsensusError = RaftError;
 
 pub type Result<T> = std::result::Result<T, RaftError>;
