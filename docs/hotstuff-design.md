@@ -24,6 +24,10 @@ mirrors the established architecture:
   enum wrapper delegating to `RaftNode` / `HotStuffNode`, with a unified
   `CommittedCommand` stream.
 
+Patent research and a claim-by-claim technical comparison with this engine are
+recorded in [hotstuff-patents.ja.md](hotstuff-patents.ja.md) (Japanese). Revisit
+it before changing voting, view change, certificates, locking, or commit rules.
+
 ## Algorithm: chained (event-driven) HotStuff
 
 One block per view, pipelined phases. Round-robin leader:

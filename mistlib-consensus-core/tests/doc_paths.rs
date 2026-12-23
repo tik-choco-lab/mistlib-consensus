@@ -1,12 +1,16 @@
 //! Guards the source file paths that the design docs point readers to.
 //!
-//! `docs/architecture.md` and `docs/hotstuff-design.md` name files such as
-//! `hotstuff/state.rs` or `src/mode.rs` in backticks. This test resolves every
+//! The docs listed in `DOCS` name files such as `hotstuff/state.rs` or
+//! `src/mode.rs` in backticks. This test resolves every
 //! backticked `*.rs` path so that a rename cannot leave a dead pointer behind.
 
 use std::path::{Path, PathBuf};
 
-const DOCS: &[&str] = &["docs/architecture.md", "docs/hotstuff-design.md"];
+const DOCS: &[&str] = &[
+    "docs/architecture.md",
+    "docs/hotstuff-design.md",
+    "docs/hotstuff-patents.ja.md",
+];
 
 /// Directories (relative to the workspace root) a doc path may be relative
 /// to: the workspace root itself (`mistlib-consensus-core/src/state.rs`), the
