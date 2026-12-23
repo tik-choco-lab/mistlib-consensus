@@ -1,3 +1,5 @@
+#[cfg(feature = "bft")]
+pub mod bft;
 pub mod runtime;
 pub mod spawn;
 

@@ -7,10 +7,15 @@
 //! engine (`hotstuff` module, `ConsensusMode::Untrusted`) kept for
 //! comparison and evaluation.
 //!
+//! The `bft` feature, also off by default, adds the Byzantine fault tolerant
+//! engine meant to replace it (`bft` module).
+//!
 //! See `docs/architecture.md` for an architecture overview,
 //! `docs/hotstuff-feature.md` for what the feature gates, and
 //! `docs/hotstuff-design.md` for the HotStuff protocol design.
 
+#[cfg(feature = "bft")]
+pub mod bft;
 pub mod config;
 pub mod error;
 #[cfg(feature = "hotstuff")]

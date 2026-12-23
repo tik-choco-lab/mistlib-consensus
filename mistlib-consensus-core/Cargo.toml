@@ -9,6 +9,9 @@ default = []
 # Chained HotStuff engine, kept for comparison and evaluation. Opt-in: the
 # default build is Raft-only. See docs/hotstuff-feature.md.
 hotstuff = ["dep:ed25519-dalek", "dep:sha2"]
+# BFT engine for untrusted meshes (`bft` module). Opt-in and experimental.
+# See docs/bft-engine-design.ja.md.
+bft = ["dep:ed25519-dalek", "dep:sha2"]
 
 [dependencies]
 mistlib-core = { git = "https://github.com/tik-choco-lab/mistlib.git", tag = "v0.7.1" }
@@ -28,12 +31,17 @@ getrandom = { version = "0.2", features = ["js"] }
 
 [dev-dependencies]
 bytes = "1.0"
-tokio = { version = "1.0", features = ["full"] }
+tokio = { version = "1.0", features = ["full", "test-util"] }
 futures = "0.3"
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 [[example]]
 name = "raft_first_commit"
 test = true
+
+[[example]]
+name = "bft_first_commit"
+required-features = ["bft"]
 
 [[example]]
 name = "hotstuff_first_commit"
@@ -50,3 +58,11 @@ required-features = ["hotstuff"]
 [[test]]
 name = "hotstuff_validator_warning"
 required-features = ["hotstuff"]
+
+[[test]]
+name = "bft_sim"
+required-features = ["bft"]
+
+[[test]]
+name = "bft_node"
+required-features = ["bft"]

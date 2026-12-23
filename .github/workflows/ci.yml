@@ -34,14 +34,17 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked --features hotstuff -- -D warnings
       - run: cargo build --workspace --locked --features hotstuff
       - run: cargo test --workspace --locked --features hotstuff
-      - name: Check that the default build leaves HotStuff out
+      - run: cargo clippy --workspace --all-targets --locked --features bft -- -D warnings
+      - run: cargo test --workspace --locked --features bft
+      - run: cargo clippy --workspace --all-targets --locked --all-features -- -D warnings
+      - name: Check that the default build leaves both BFT engines out
         shell: bash
         run: |
           for package in mistlib-consensus-core mistlib-consensus-native mistlib-consensus-wasm mistlib-consensus-bench; do
             for target in x86_64-unknown-linux-gnu wasm32-unknown-unknown; do
               tree=$(cargo tree --locked -p "$package" --target "$target" -e normal,features --prefix none)
-              if grep -E '^ed25519-dalek |^mistlib-consensus-[a-z]+ feature "hotstuff"' <<<"$tree"; then
-                echo "$package pulls HotStuff into the default $target build" >&2
+              if grep -E '^ed25519-dalek |^mistlib-consensus-[a-z]+ feature "(hotstuff|bft)"' <<<"$tree"; then
+                echo "$package pulls a BFT engine into the default $target build" >&2
                 exit 1
               fi
             done
@@ -65,5 +68,24 @@ jobs:
           diff -u --label 'expected HotStuff output' --label 'actual HotStuff output' \
             <(printf 'validator %s applied #1 hello\n' 1 2 3 4) \
             <(printf '%s\n' "$output" | LC_ALL=C sort)
+      - name: Check the BFT quickstart example
+        shell: bash
+        run: |
+          output=$(timeout --kill-after=5s 120s cargo run --offline --locked -p mistlib-consensus-core --features bft --example bft_first_commit)
+          diff -u --label 'expected BFT output' --label 'actual BFT output' \
+            <(printf 'validator %s applied #1 hello\n' 1 2 3) <(printf '%s\n' "$output")
       - run: cargo check -p mistlib-consensus-wasm --target wasm32-unknown-unknown --locked
       - run: cargo check -p mistlib-consensus-wasm --target wasm32-unknown-unknown --locked --features hotstuff
+      - run: cargo clippy -p mistlib-consensus-wasm --all-targets --target wasm32-unknown-unknown --locked --features bft -- -D warnings
+
+  # IndexedDB, Web Locks and four BFT nodes in a real browser.
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install wasm-pack --version 0.15.1 --locked
+      - run: wasm-pack test --headless --firefox mistlib-consensus-wasm --features bft --test bft_browser

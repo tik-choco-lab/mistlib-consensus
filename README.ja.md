@@ -25,7 +25,7 @@ P2P メッシュでは各ノードが世界の複製を持ち、複製はやが�
 | ピアに想定される障害 | 最初に試す例 |
 | --- | --- |
 | クラッシュすることはあっても、それ以外はプロトコルに従う | [Raft のクイックスタート](#raft-quickstart) |
-| 矛盾する投票を送るなど、プロトコルに違反することがある | 標準ビルドは対応していません。比較・評価用に、実験的な HotStuff エンジンを[追加の feature](#hotstuff-quickstart) として用意しています。 |
+| 矛盾する投票を送るなど、プロトコルに違反することがある | 標準ビルドは対応していません。実験的な [BFT エンジン](#bft-quickstart)を、追加の feature として用意しています。 |
 
 ## 順序付きログが必要になるのはいつか
 
@@ -158,6 +158,24 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::retu
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
 ```
+
+<a name="bft-quickstart"></a>
+
+## 任意：BFT エンジンを試す
+
+`bft` feature は、うそをつく参加者がいるメッシュのためのエンジンを加えます。署名付きの投票を 2 回行って確定し、投票の記録を永続化します。命令はどのノードからでも出せます。既定では無効で、実験的な段階です。外部の監査は受けておらず、[選定文書](docs/bft-selection.ja.md)にある特許の確認事項も残っています。HotStuff は比較用に残しています。
+
+```sh
+cargo run --offline --locked -p mistlib-consensus-core --features bft --example bft_first_commit
+```
+
+[この例](mistlib-consensus-core/examples/bft_first_commit.rs)では、4 台のうち 3 台のバリデータを動かし、3 台すべてが同じ命令を適用します。
+
+- **バリデータ:** 4 台以上が必要です。`n` 台で `floor((n - 1) / 3)` 台までの故障に耐えます。それを超えて離脱すると、戻るまで確定が止まります。
+- **Native:** `FileStore` を開き、`open_identity` でバリデータ ID を得てから、[`mistlib-consensus-native`](mistlib-consensus-native/src/bft.rs) の `spawn_native_bft` を呼びます。`BftMistTransport` は mistlib の `L1Transport` で送信します。受信したバイト列は `BftNode::handle_incoming` に渡します。
+- **ブラウザ:** [`WasmBftStore` と `WasmBftNode`](mistlib-consensus-wasm/src/bft_node.rs) を使います。保存先は IndexedDB で、同時に開けるタブは 1 つです。
+- **保存領域:** 署名鍵と投票の記録が入っています。複製やバックアップからの復元はしないでください。失った端末は、新しい鍵で参加し直します。
+- **命令:** `submit` は待ち行列に入れるだけです。確定は `committed_from(sequence)` で受け取ります。抜けはありません。再起動の前に確定を確認できなかった `Command` は、同じものを出し直せます。ログに入るのは多くて 1 回です。
 
 <a name="hotstuff-quickstart"></a>
 
@@ -372,6 +390,7 @@ const index = await node.propose(new TextEncoder().encode("hello"));
 
 ```sh
 cargo test --workspace                      # 標準ビルド（Raft のみ）
+cargo test --workspace --features bft       # BFT エンジン込み
 cargo test --workspace --features hotstuff  # HotStuff エンジンを含む
 
 rustup target add wasm32-unknown-unknown
@@ -389,9 +408,9 @@ Raft も、任意の HotStuff エンジンも sans-IO です。クロックも�
   関連リポジトリへの影響（英語）
 - [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md)、
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — BFT 方式の比較と選定、
-  次の BFT エンジンの設計（実装は評価用の試作だけ）
-- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft、HotStuff、試作 BFT を 4〜1000 台（Raft は 64 台まで）で
-  測った比較。障害時の結果と再現手順を含む
+  `bft` エンジンの設計と、検査した範囲、未実装の項目
+- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft、HotStuff、評価用の試作 BFT（`bft` エンジンとは
+  別の実装）を 4〜1000 台（Raft は 64 台まで）で測った比較。障害時の結果と再現手順を含む
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff の投票規則、3-chain コミット、
   安全性の議論、v1 の制限
 
@@ -406,12 +425,14 @@ Raft も、任意の HotStuff エンジンも sans-IO です。クロックも�
   往復時間より十分長く空けてください。
 - **HotStuff は許容数以内の障害でも確定が止まりうる。** リーダーの輪番で、動作中のバリデータが 4 つ続く必要が
   あります。4 バリデータ構成では 1 つの停止で止まります。確定済みの内容は食い違いません。
-- **同梱のストアはメモリ上のみ。** `MemoryStorage` / `MemoryBlockStore` は再起動を越えて残り
+- **Raft と HotStuff の同梱ストアはメモリ上のみ。** `MemoryStorage` / `MemoryBlockStore` は再起動を越えて残り
   ません。HotStuff ではこれは不便というだけでなく**安全性に直結**します。`last_voted_view` や
   `locked_qc` を忘れたレプリカは、再起動後に二重投票させられうるからです。本番では
   `RaftStorage` / `BlockStore` のディスク永続実装が必要です。
-- **メンバー変更は運用者信頼。** `add_peer` / `remove_peer` はログを経由せず直接適用され、BFT
-  再構成もありません。
+- **メンバー変更は運用者信頼。** `add_peer` / `remove_peer` はログを経由せず直接適用され、HotStuff には
+  再構成もありません。`bft` エンジンでは、変更をログで合意します。
+- **`bft` エンジンは確定済みブロックを消しません。** 起動時にすべて読みます。checkpoint は設計のみで、
+  未実装です。
 - **HotStuff の保存済み履歴には保持方針が必要。** 欠落ブロックは上限付きの要求と検証済みの
   祖先バッチで取得し、保留提案には件数・バイト数・ビュー範囲の上限があります。ストアは受理・認証
   済みの履歴を保持します。チェックポイントと安全な履歴削除は今後の課題で、大きな欠落では祖先を

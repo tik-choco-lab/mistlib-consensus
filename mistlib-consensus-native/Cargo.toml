@@ -8,6 +8,8 @@ license = "MPL-2.0"
 default = []
 # Re-exports the opt-in HotStuff engine from the core crate.
 hotstuff = ["mistlib-consensus-core/hotstuff"]
+# Adds the BFT engine.
+bft = ["mistlib-consensus-core/bft", "dep:sha2"]
 
 [dependencies]
 mistlib-consensus-core = { path = "../mistlib-consensus-core" }
@@ -15,3 +17,7 @@ mistlib-core = { git = "https://github.com/tik-choco-lab/mistlib.git", tag = "v0
 async-trait = "0.1"
 tokio = { version = "1", features = ["full"] }
 web-time = "1.1.0"
+sha2 = { version = "0.10", optional = true }
+
+[dev-dependencies]
+bytes = "1.0"

@@ -25,7 +25,7 @@ native, so the same consensus runs in a browser tab and on a server.
 | If your peers… | Start with |
 | --- | --- |
 | May crash but otherwise follow the protocol | [Raft quickstart](#raft-quickstart) |
-| May break the protocol, for example by sending conflicting votes | The standard build does not cover this case. An experimental HotStuff engine is available as an [opt-in feature](#hotstuff-quickstart) for comparison and evaluation. |
+| May break the protocol, for example by sending conflicting votes | The standard build does not cover this case. An experimental [BFT engine](#bft-quickstart) is available as an opt-in feature. |
 
 ## When do you need an ordered log?
 
@@ -157,6 +157,24 @@ Run this offline check from the repository root with the same cached dependencie
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
 ```
+
+<a name="bft-quickstart"></a>
+
+## Optional: try the BFT engine
+
+The `bft` feature adds an engine for meshes whose members may lie. It decides with two rounds of signed votes, keeps its voting record in durable storage, and lets any node submit commands. It is off by default, experimental and not audited, and the patent questions in the [selection document](docs/bft-selection.ja.md) (Japanese) are still open. HotStuff stays available for comparison.
+
+```sh
+cargo run --offline --locked -p mistlib-consensus-core --features bft --example bft_first_commit
+```
+
+The [example](mistlib-consensus-core/examples/bft_first_commit.rs) runs three of four validators, and all three apply the command.
+
+- **Validators:** at least 4. `n` validators tolerate `floor((n - 1) / 3)` faulty ones. If more are offline, nothing is decided until enough return.
+- **Native:** open a `FileStore`, get the validator ID with `open_identity`, then call `spawn_native_bft` from [`mistlib-consensus-native`](mistlib-consensus-native/src/bft.rs). `BftMistTransport` sends over mistlib's `L1Transport`; pass received bytes to `BftNode::handle_incoming`.
+- **Browser:** use [`WasmBftStore` and `WasmBftNode`](mistlib-consensus-wasm/src/bft_node.rs). The store is IndexedDB, and only one tab at a time can open it.
+- **Storage:** the store holds the signing key and the votes. Never copy it or restore a backup. A device that lost it joins again with a new key.
+- **Commands:** `submit` only queues a command. Wait for it in `committed_from(sequence)`, which never skips one. After a restart, submit an unconfirmed `Command` again; it enters the log at most once.
 
 <a name="hotstuff-quickstart"></a>
 
@@ -373,6 +391,7 @@ const index = await node.propose(new TextEncoder().encode("hello"));
 ```sh
 cargo test --workspace                      # Raft only, the standard build
 cargo test --workspace --features hotstuff  # with the HotStuff engine
+cargo test --workspace --features bft       # with the BFT engine
 
 rustup target add wasm32-unknown-unknown
 cd mistlib-consensus-wasm && wasm-pack build --target web --release
@@ -389,9 +408,10 @@ driver that owns the timers and the event loop.
   migration notes, and the impact on related repositories
 - [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md) and
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — comparison of BFT protocols and the
-  design of the next BFT engine, of which only an evaluation prototype exists (Japanese)
-- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft, HotStuff and the prototype measured from
-  4 to 1000 nodes (Raft up to 64), with and without faults, and how to repeat it (Japanese)
+  design of the `bft` engine, with what was verified and what is missing (Japanese)
+- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft, HotStuff and an evaluation prototype
+  (separate from the `bft` engine) measured from 4 to 1000 nodes (Raft up to 64), with and without
+  faults, and how to repeat it (Japanese)
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff voting rules, the 3-chain
   commit, safety argument, and v1 limitations
 
@@ -407,12 +427,15 @@ security audit has been done. Specifically:
 - **HotStuff can stop committing within its fault bound.** It needs four live validators in a row in
   the leader rotation. With four validators, one crash is enough to stop it. Committed commands stay
   consistent.
-- **The bundled stores are in-memory.** `MemoryStorage` / `MemoryBlockStore` do not survive a
+- **The bundled Raft and HotStuff stores are in-memory.** `MemoryStorage` / `MemoryBlockStore` do not survive a
   restart. For HotStuff this is safety-critical, not merely inconvenient: a replica that forgets
   `last_voted_view` or `locked_qc` can be induced to equivocate after a restart. Production needs
   disk-backed implementations of `RaftStorage` / `BlockStore`.
 - **Membership changes are operator-trusted.** `add_peer` / `remove_peer` apply directly rather
-  than replicating through the log, and there is no BFT reconfiguration.
+  than replicating through the log, and HotStuff has no
+  reconfiguration. The `bft` engine agrees on changes through its log.
+- **The `bft` engine never deletes decided blocks,** and reads all of them at startup. Checkpoints
+  are designed but not implemented.
 - **Stored HotStuff history still needs a retention policy.** Missing blocks are fetched with
   bounded requests and validated ancestor batches; pending proposals have count/byte/view limits.
   The block store retains accepted/certified history. Checkpointing and safe history pruning remain

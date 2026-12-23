@@ -9,6 +9,7 @@ limitations — see [`hotstuff-design.md`](hotstuff-design.md).
 ```
 mistlib-consensus/
 ├── mistlib-consensus-core    # Raft + HotStuff cores (pure, async-driven, platform-agnostic)
+│   ├── src/bft/              # two-vote BFT engine, `bft` feature only
 │   └── src/hotstuff/         # chained HotStuff BFT engine, `hotstuff` feature only
 ├── mistlib-consensus-native  # TokioRuntime + native startup helpers
 ├── mistlib-consensus-wasm    # WasmRuntime + wasm-bindgen FFI wrappers
@@ -17,11 +18,11 @@ mistlib-consensus/
 
 The standard build contains Raft only. HotStuff is compiled when the
 `hotstuff` Cargo feature is enabled; everything about it below assumes that
-feature. A different BFT engine and a replaceable engine boundary are designed
-but not implemented as a product; see
-[`bft-engine-design.ja.md`](bft-engine-design.ja.md) (Japanese). The bench crate
-has an in-memory prototype of its voting rules, used only for the measurements in
-[`benchmarks.ja.md`](benchmarks.ja.md) (Japanese). See [`hotstuff-feature.md`](hotstuff-feature.md) for what the feature
+feature. The `bft` feature adds a second, separate BFT engine; see
+[below](#bft-engine) and [`bft-engine-design.ja.md`](bft-engine-design.ja.md)
+(Japanese). The bench crate has its own in-memory prototype of the same voting
+rules, used only for the measurements in [`benchmarks.ja.md`](benchmarks.ja.md)
+(Japanese); it is not the `bft` engine. See [`hotstuff-feature.md`](hotstuff-feature.md) for what the feature
 gates and how it affects related repositories.
 
 Both engines follow the same sans-IO pattern. The Raft variants are
@@ -92,6 +93,26 @@ log. `MemoryStorage` is a non-durable implementation for tests and
 single-process use. The HotStuff counterpart is `BlockStore`
 (`hotstuff/storage.rs`), which persists the block tree plus the
 safety-critical `last_voted_view` / `locked_qc` / `high_qc` fields.
+
+## BFT engine
+
+`src/bft/` follows the same split, with a stricter contract around storage.
+
+- `bft/engine.rs` is the sans-IO state machine. `step(Input) -> Vec<Effect>`
+  is deterministic. The driver must run effects in order, and nothing after an
+  `Effect::Persist` may happen before that write is durable.
+- `bft/safety.rs` holds the voting record and refuses any signature that could
+  contradict an earlier one, independently of the voting rules.
+- `bft/node.rs` drives the engine on an `AsyncRuntime`. A failed write stops
+  the node for good. `BftNode::committed_from` reads decided commands from the
+  store, so slow readers miss nothing.
+- `bft/storage.rs` defines `DurableStore`, an atomic key-value store that also
+  keeps the signing key. `FileStore` (native) and `IndexedDbStore` (browser)
+  implement it.
+- `bft/transport.rs` defines `BftTransport` and its `L1Transport` adapter.
+
+It does not go through the `ConsensusNode` facade: commands are accepted on
+every node and acknowledged by ID, which `propose` cannot express.
 
 ## Native adapter
 

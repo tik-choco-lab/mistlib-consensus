@@ -1,5 +1,7 @@
 use async_trait::async_trait;
 use js_sys::{Function, Uint8Array};
+#[cfg(feature = "bft")]
+use mistlib_consensus_core::bft::BftTransport;
 #[cfg(feature = "hotstuff")]
 use mistlib_consensus_core::hotstuff::{HotStuffMessage, HotStuffTransport};
 use mistlib_consensus_core::{NodeId, RaftError, RaftMessage, RaftTransport, Result};
@@ -37,6 +39,11 @@ impl CallbackTransport {
     pub fn set_send_callback(&self, cb: Function) {
         *self.send_cb.borrow_mut() = Some(cb);
     }
+
+    #[cfg(all(feature = "bft", target_arch = "wasm32"))]
+    pub(crate) fn clear_send_callback(&self) {
+        self.send_cb.borrow_mut().take();
+    }
 }
 
 // Single-threaded JS environment: safe to assert Send/Sync so this
@@ -63,5 +70,14 @@ impl RaftTransport for CallbackTransport {
 impl HotStuffTransport for CallbackTransport {
     async fn send(&self, to: &NodeId, msg: HotStuffMessage) -> Result<()> {
         self.send_bytes(to, &bincode::serialize(&msg)?)
+    }
+}
+
+#[cfg(feature = "bft")]
+#[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
+#[cfg_attr(not(target_arch = "wasm32"), async_trait)]
+impl BftTransport for CallbackTransport {
+    async fn send(&self, to: &NodeId, bytes: &[u8]) -> Result<()> {
+        self.send_bytes(to, bytes)
     }
 }

@@ -11,6 +11,8 @@ crate-type = ["cdylib", "rlib"]
 default = []
 # Adds `HotStuffTransport` for `CallbackTransport`. `WasmRaftNode` is unaffected.
 hotstuff = ["mistlib-consensus-core/hotstuff"]
+# Adds the BFT engine.
+bft = ["mistlib-consensus-core/bft", "tokio/macros"]
 
 [dependencies]
 mistlib-consensus-core = { path = "../mistlib-consensus-core" }
@@ -26,3 +28,10 @@ gloo-timers = { version = "0.3", features = ["futures"] }
 web-time = "1.1.0"
 console_error_panic_hook = "0.1"
 tokio = { version = "1.0", default-features = false, features = ["sync"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "=0.3.76"
+
+[[test]]
+name = "bft_browser"
+required-features = ["bft"]

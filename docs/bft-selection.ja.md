@@ -1,13 +1,14 @@
 # 代替 BFT 方式の比較と選定
 
 > English summary: this document selects the Tendermint voting algorithm, with
-> optional parts removed, as the BFT engine to build next, and records the
+> optional parts removed, as the BFT engine (now the `bft` feature), and records the
 > alternatives and the patent research behind that choice. The engine design is
 > in [bft-engine-design.ja.md](bft-engine-design.ja.md). This is not legal advice.
 
 - 確認日: 2026-12-23（出典の閲覧日も同じ）
-- 状態: 方式の選定と設計まで。製品用のエンジンは未実装。評価用の試作で測った性能は
-  [比較評価](benchmarks.ja.md)にある
+- 状態: 方式を選定し、既定で無効な `bft` feature として実装した。この実装の**性能は
+  測っていない**。別に作った評価用の試作の性能は[比較評価](benchmarks.ja.md)にある。
+  [4.5](#45-実装前に専門家へ確認すること) の専門家の確認は**まだ受けていない**
 - 前提の調査: [HotStuff 関連特許の調査](hotstuff-patents.ja.md)
 
 特許に関する記述は、請求項の文言と設計の技術的な比較で、法的助言ではない。
@@ -29,7 +30,8 @@
 設計したエンジン境界の上で差し替える。
 
 残る主なリスクは**永続化と再起動の手順**で、Ant Group 系の請求項と近い
-（[4.3](#43-採用案と請求項の照合)）。実装前に専門家の確認を受ける。
+（[4.3](#43-採用案と請求項の照合)）。確認の前に実装したため、公開する
+既定ビルドには入れない。確認の結果によっては設計を直す。
 
 既定のビルドは Raft のままとし、HotStuff も比較用の feature として残す。
 

@@ -24,7 +24,7 @@
 | 节点可能出现的故障 | 入门示例 |
 | --- | --- |
 | 可能崩溃，但在正常运行时遵循协议 | [Raft 快速入门](#raft-quickstart) |
-| 可能违反协议，例如发送相互矛盾的投票 | 标准构建不支持这种情况。实验性的 HotStuff 引擎以[可选 feature](#hotstuff-quickstart) 的形式提供，用于比较和评估。 |
+| 可能违反协议，例如发送相互矛盾的投票 | 标准构建不支持这种情况。实验性的 [BFT 引擎](#bft-quickstart)以可选 feature 的形式提供。 |
 
 ## 什么时候需要有序日志？
 
@@ -156,6 +156,24 @@ cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::retu
 ```sh
 cargo test --offline --locked -p mistlib-consensus-core --lib state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command -- --exact
 ```
+
+<a name="bft-quickstart"></a>
+
+## 可选：试用 BFT 引擎
+
+`bft` feature 提供一个面向可能存在恶意成员的网格的引擎。它通过两轮签名投票做出决定，把投票记录持久化，并允许任何节点提交命令。它默认关闭，仍属实验性质，未经外部审计；[选型文档](docs/bft-selection.ja.md)（日文）中的专利问题也尚未确认。HotStuff 继续保留，用于比较。
+
+```sh
+cargo run --offline --locked -p mistlib-consensus-core --features bft --example bft_first_commit
+```
+
+[此示例](mistlib-consensus-core/examples/bft_first_commit.rs)运行四个验证者中的三个，三者都会应用同一条命令。
+
+- **验证者：** 至少 4 个。`n` 个验证者可容忍 `floor((n - 1) / 3)` 个故障。离线数量超过该值时，会停止提交，直到有足够的验证者恢复。
+- **Native：** 打开 `FileStore`，用 `open_identity` 取得验证者 ID，再调用 [`mistlib-consensus-native`](mistlib-consensus-native/src/bft.rs) 的 `spawn_native_bft`。`BftMistTransport` 通过 mistlib 的 `L1Transport` 发送；收到的字节交给 `BftNode::handle_incoming`。
+- **浏览器：** 使用 [`WasmBftStore` 和 `WasmBftNode`](mistlib-consensus-wasm/src/bft_node.rs)。数据存放在 IndexedDB 中，同一时间只有一个标签页能打开它。
+- **存储：** 其中包含签名密钥和投票记录。请勿复制，也不要从备份恢复。丢失存储的设备需要用新密钥重新加入。
+- **命令：** `submit` 只是把命令放入队列。请通过 `committed_from(sequence)` 接收已提交的命令，它不会遗漏。重启前未确认的 `Command` 可以原样重新提交，最多只会进入日志一次。
 
 <a name="hotstuff-quickstart"></a>
 
@@ -364,6 +382,7 @@ const index = await node.propose(new TextEncoder().encode("hello"));
 
 ```sh
 cargo test --workspace                      # 标准构建（仅 Raft）
+cargo test --workspace --features bft       # 含 BFT 引擎
 cargo test --workspace --features hotstuff  # 包含 HotStuff 引擎
 
 rustup target add wasm32-unknown-unknown
@@ -381,9 +400,9 @@ Raft 和可选的 HotStuff 引擎都是 sans-IO 的：一个不接触时钟、�
   以及对相关仓库的影响（英文）
 - [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md)、
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) —— BFT 协议的比较与选型，
-  以及下一个 BFT 引擎的设计（目前只有评估用原型，日文）
-- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) —— Raft、HotStuff 与原型在 4 至 1000 个节点（Raft 最多 64 个）上的
-  测量对比，包括故障场景与复现步骤（日文）
+  以及 `bft` 引擎的设计、已验证的范围和未实现的部分（日文）
+- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) —— Raft、HotStuff 与评估用原型（独立于 `bft` 引擎）在 4 至 1000 个节点
+  （Raft 最多 64 个）上的测量对比，包括故障场景与复现步骤（日文）
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) —— HotStuff 投票规则、3-chain 提交、
   安全性论证与 v1 限制
 
@@ -396,11 +415,12 @@ Raft 和可选的 HotStuff 引擎都是 sans-IO 的：一个不接触时钟、�
   每秒 20 条时则需要 1,214 条。在修复之前，请合并编辑，使提案间隔明显长于往返时间。
 - **HotStuff 在容忍范围内的故障下也可能停止提交。** 领导者轮换中需要有四个连续的验证者在线。
   四验证者集群只要有一个停机就会停止提交。已提交的内容仍保持一致。
-- **内置存储仅在内存中。** `MemoryStorage` / `MemoryBlockStore` 无法在重启后存活。对 HotStuff
+- **Raft 和 HotStuff 的内置存储仅在内存中。** `MemoryStorage` / `MemoryBlockStore` 无法在重启后存活。对 HotStuff
   而言这不只是不便，而是**直接关乎安全性**：忘记 `last_voted_view` 或 `locked_qc` 的副本可能在
   重启后被诱导做出相互矛盾的投票。生产环境需要 `RaftStorage` / `BlockStore` 的磁盘持久化实现。
-- **成员变更依赖运维者可信。** `add_peer` / `remove_peer` 直接生效，不经过日志复制，也没有 BFT
-  重配置。
+- **成员变更依赖运维者可信。** `add_peer` / `remove_peer` 直接生效，不经过日志复制，HotStuff 也没有
+  重配置。`bft` 引擎则通过日志对变更达成一致。
+- **`bft` 引擎不会删除已提交的区块，** 启动时会全部读取。检查点已有设计，但尚未实现。
 - **HotStuff 已存储的历史仍需保留策略。** 缺失区块通过有界请求和经过验证的祖先批次获取，
   待处理提案受数量、字节数和视图窗口限制。存储仍保留已接受或已认证的历史；检查点和安全的历史
   清理仍是后续工作，较大的同步缺口可能需要重复下载祖先批次。

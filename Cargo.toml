@@ -7,6 +7,11 @@ members = [
     "mistlib-consensus-bench",
 ]
 
-# Unoptimized Ed25519 makes the signature-heavy tests take minutes.
-[profile.dev.package.curve25519-dalek]
-opt-level = 3
+# The BFT simulations, model checks and signature-heavy tests are too slow
+# without optimization.
+# Overflow checks and debug assertions stay on.
+[profile.dev.package]
+mistlib-consensus-core = { opt-level = 2 }
+curve25519-dalek = { opt-level = 3 }
+ed25519-dalek = { opt-level = 3 }
+sha2 = { opt-level = 3 }
