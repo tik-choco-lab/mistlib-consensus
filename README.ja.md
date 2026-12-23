@@ -207,6 +207,10 @@ cargo run --offline --locked -p mistlib-consensus-core --features hotstuff --exa
 クラスタ内の Raft ノードまたは HotStuff バリデータの総数です。たとえば、Raft の 3 ノード構成はクラッシュ障害を 1 件まで
 許容します。HotStuff では、3 バリデータ構成で許容できるビザンチン障害は 0 件、4 バリデータ構成では 1 件です。
 
+HotStuff でこの数が保証するのは安全性、つまり正しいバリデータの確定内容が食い違わないことです。確定が進み続けることは
+保証しません。このエンジンは、リーダーの輪番で動作中のバリデータが 4 つ続かないと確定できず、4 バリデータ構成では
+1 つ止まっている間、確定も止まります。[計測結果](docs/benchmarks.ja.md)を参照してください。
+
 `ConsensusNode` ファサードが単一の `propose` / `subscribe_committed` API の裏にエンジンの選択を
 隠すため、モードは構築時の判断であって、アプリケーションのコードには現れません。
 
@@ -385,7 +389,9 @@ Raft も、任意の HotStuff エンジンも sans-IO です。クロックも�
   関連リポジトリへの影響（英語）
 - [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md)、
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — BFT 方式の比較と選定、
-  次の BFT エンジンの設計（未実装）
+  次の BFT エンジンの設計（実装は評価用の試作だけ）
+- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft、HotStuff、試作 BFT を 4〜1000 台（Raft は 64 台まで）で
+  測った比較。障害時の結果と再現手順を含む
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff の投票規則、3-chain コミット、
   安全性の議論、v1 の制限
 
@@ -394,6 +400,12 @@ Raft も、任意の HotStuff エンジンも sans-IO です。クロックも�
 実験的な実装です。プロトタイプや研究には使えますが、本番向けの堅牢化はしていません。外部の
 セキュリティ監査も受けていません。具体的には:
 
+- **往復時間より短い間隔で提案すると、Raft の送信が増えすぎる。** ネットワークの往復が終わる前に次の
+  コマンドが来ると、追記メッセージが積み重なり、上り帯域を使い切ることがあります。4 ノード、片道 25〜35 ms では、
+  1 コマンドあたり、毎秒 15 件で 42 通、毎秒 20 件で 1,214 通でした。直るまでは、編集をまとめ、提案の間隔を
+  往復時間より十分長く空けてください。
+- **HotStuff は許容数以内の障害でも確定が止まりうる。** リーダーの輪番で、動作中のバリデータが 4 つ続く必要が
+  あります。4 バリデータ構成では 1 つの停止で止まります。確定済みの内容は食い違いません。
 - **同梱のストアはメモリ上のみ。** `MemoryStorage` / `MemoryBlockStore` は再起動を越えて残り
   ません。HotStuff ではこれは不便というだけでなく**安全性に直結**します。`last_voted_view` や
   `locked_qc` を忘れたレプリカは、再起動後に二重投票させられうるからです。本番では

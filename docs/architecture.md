@@ -11,14 +11,17 @@ mistlib-consensus/
 ├── mistlib-consensus-core    # Raft + HotStuff cores (pure, async-driven, platform-agnostic)
 │   └── src/hotstuff/         # chained HotStuff BFT engine, `hotstuff` feature only
 ├── mistlib-consensus-native  # TokioRuntime + native startup helpers
-└── mistlib-consensus-wasm    # WasmRuntime + wasm-bindgen FFI wrappers
+├── mistlib-consensus-wasm    # WasmRuntime + wasm-bindgen FFI wrappers
+└── mistlib-consensus-bench   # measurement harness and an evaluation-only BFT prototype, never published
 ```
 
 The standard build contains Raft only. HotStuff is compiled when the
 `hotstuff` Cargo feature is enabled; everything about it below assumes that
 feature. A different BFT engine and a replaceable engine boundary are designed
-but not implemented; see [`bft-engine-design.ja.md`](bft-engine-design.ja.md)
-(Japanese). See [`hotstuff-feature.md`](hotstuff-feature.md) for what the feature
+but not implemented as a product; see
+[`bft-engine-design.ja.md`](bft-engine-design.ja.md) (Japanese). The bench crate
+has an in-memory prototype of its voting rules, used only for the measurements in
+[`benchmarks.ja.md`](benchmarks.ja.md) (Japanese). See [`hotstuff-feature.md`](hotstuff-feature.md) for what the feature
 gates and how it affects related repositories.
 
 Both engines follow the same sans-IO pattern. The Raft variants are

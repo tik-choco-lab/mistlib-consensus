@@ -271,6 +271,14 @@ Additive variants on `RaftError` (kept name for compatibility, alias
 
 ### Known limitations (v1)
 
+- **Commits need four live leaders in a row**: a commit takes QCs for three
+  consecutive views, and the votes for view `v` go to the leader of `v + 1`.
+  If that leader is down, view `v` never gets a QC. With `n = 4` one crash
+  therefore stops commits for as long as it lasts, and with `n = 3f + 1` so do
+  `f` crashes spread evenly over the rotation. Safety is unaffected. Measured
+  in [`benchmarks.ja.md`](benchmarks.ja.md) and pinned by
+  `tests/harness.rs`; [BeeGees](https://arxiv.org/abs/2205.11652) describes the
+  same weakness for chained BFT protocols in general.
 - **Stored block history is not pruned**: pending state and fetch bookkeeping
   are bounded, but `MemoryBlockStore` retains accepted/certified history.
   Checkpointing, persistent recovery metadata, durable stores, and a safe

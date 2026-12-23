@@ -1,0 +1,157 @@
+//! `cargo run --release -p mistlib-consensus-bench --features hotstuff -- help`
+
+use mistlib_consensus_bench::alloc::CountingAlloc;
+use mistlib_consensus_bench::client::Load;
+use mistlib_consensus_bench::engine::Kind;
+use mistlib_consensus_bench::{live, sim, stats::Row};
+use std::collections::HashMap;
+
+#[global_allocator]
+static ALLOC: CountingAlloc = CountingAlloc;
+
+const HELP: &str = "\
+usage: mistlib-consensus-bench <sim|live|calibrate> [--name value]... [--spread] [--header]
+
+common  --engine raft|hotstuff|bft-proto  --n 4  --window 256 | --rate 100
+        --batch 64  --payload 128  --warmup-ms  --duration-ms  --timeout-ms
+sim     --seed 1  --delay-ms 25  --jitter-ms 10  --uplink-mbps 100 (0: unlimited)
+        --retry-ms  --faulty K  --fault-ms 5000  --heal-ms 10000  --slow-ms 300
+        --fault none|crash-leader|crash|isolate|partition|equivocate|fork|bad-signature|slow|forge
+Prints one CSV line. --header prints the column names first.
+hotstuff and bft-proto need the `hotstuff` Cargo feature.";
+
+struct Args(HashMap<String, String>);
+
+impl Args {
+    fn parse(args: impl Iterator<Item = String>) -> Result<Self, String> {
+        let mut map = HashMap::new();
+        let mut args = args.peekable();
+        while let Some(arg) = args.next() {
+            let name = arg
+                .strip_prefix("--")
+                .ok_or_else(|| format!("unexpected argument {arg}"))?;
+            let value = args
+                .next_if(|next| !next.starts_with("--"))
+                .unwrap_or_default();
+            map.insert(name.to_owned(), value);
+        }
+        Ok(Self(map))
+    }
+
+    fn take<T: std::str::FromStr>(&mut self, name: &str) -> Result<Option<T>, String> {
+        self.0
+            .remove(name)
+            .map(|v| v.parse().map_err(|_| format!("bad value for --{name}")))
+            .transpose()
+    }
+
+    fn set<T: std::str::FromStr>(&mut self, name: &str, target: &mut T) -> Result<(), String> {
+        if let Some(value) = self.take(name)? {
+            *target = value;
+        }
+        Ok(())
+    }
+}
+
+fn run() -> Result<(), String> {
+    let mut argv = std::env::args().skip(1);
+    let mode = argv.next().unwrap_or_else(|| "help".into());
+    let mut args = Args::parse(argv)?;
+    if mode == "calibrate" {
+        return calibrate();
+    }
+    if mode != "sim" && mode != "live" {
+        println!("{HELP}");
+        return Ok(());
+    }
+    let header = args.0.remove("header").is_some();
+    let engine: String = args.take("engine")?.unwrap_or_else(|| "raft".into());
+    let kind = Kind::parse(&engine).ok_or("unknown engine (or built without its feature)")?;
+    let mut c = sim::Config::new(kind, args.take("n")?.unwrap_or(4));
+    if let Some(window) = args.take("window")? {
+        c.load = Load::Closed(window);
+    }
+    if let Some(rate) = args.take("rate")? {
+        c.load = Load::Open(rate);
+        c.retry_ms = 1_000;
+    }
+    args.set("batch", &mut c.batch)?;
+    args.set("payload", &mut c.payload)?;
+    args.set("warmup-ms", &mut c.warmup_ms)?;
+    args.set("duration-ms", &mut c.duration_ms)?;
+    c.timeout_ms = args.take("timeout-ms")?;
+    if mode == "sim" {
+        args.set("seed", &mut c.seed)?;
+        args.set("delay-ms", &mut c.delay_ms)?;
+        args.set("jitter-ms", &mut c.jitter_ms)?;
+        args.set("uplink-mbps", &mut c.uplink_mbps)?;
+        args.set("retry-ms", &mut c.retry_ms)?;
+        args.set("faulty", &mut c.faulty)?;
+        args.set("fault-ms", &mut c.fault_ms)?;
+        args.set("heal-ms", &mut c.heal_ms)?;
+        args.set("slow-ms", &mut c.slow_ms)?;
+        c.spread = args.0.remove("spread").is_some();
+        if let Some(name) = args.0.remove("fault") {
+            c.fault = sim::Fault::parse(&name).ok_or("unknown fault")?;
+        }
+    }
+    if let Some(name) = args.0.keys().next() {
+        return Err(format!("unknown option --{name}"));
+    }
+    let row: Row = if mode == "sim" {
+        sim::run(&c)?
+    } else {
+        live::run(&live::Config {
+            kind,
+            n: c.n,
+            load: c.load,
+            batch: c.batch,
+            payload: c.payload,
+            warmup_ms: c.warmup_ms,
+            duration_ms: c.duration_ms,
+            timeout_ms: c.timeout_ms,
+        })?
+    };
+    if header {
+        println!("{}", row.header());
+    }
+    println!("{}", row.line());
+    Ok(())
+}
+
+#[cfg(feature = "hotstuff")]
+fn calibrate() -> Result<(), String> {
+    use mistlib_consensus_bench::crypto::{registry, CountingCrypto};
+    use mistlib_consensus_bench::{engine::node_id, stats::thread_cpu_ns};
+    use mistlib_consensus_core::hotstuff::crypto::CryptoProvider;
+
+    const ROUNDS: u64 = 20_000;
+    let id = node_id(0);
+    let crypto = CountingCrypto::new(0, registry(std::slice::from_ref(&id)), false);
+    let digest = [7; 32];
+    let start = thread_cpu_ns();
+    let mut signature = Vec::new();
+    for _ in 0..ROUNDS {
+        signature = crypto.sign(std::hint::black_box(&digest));
+    }
+    let signed = thread_cpu_ns();
+    for _ in 0..ROUNDS {
+        assert!(crypto.verify(&id, std::hint::black_box(&digest), &signature));
+    }
+    let verified = thread_cpu_ns();
+    println!("sign_ns={}", (signed - start) / ROUNDS);
+    println!("verify_ns={}", (verified - signed) / ROUNDS);
+    Ok(())
+}
+
+#[cfg(not(feature = "hotstuff"))]
+fn calibrate() -> Result<(), String> {
+    Err("calibrate needs the `hotstuff` feature".into())
+}
+
+fn main() {
+    if let Err(message) = run() {
+        eprintln!("error: {message}");
+        std::process::exit(2);
+    }
+}

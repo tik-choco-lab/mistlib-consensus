@@ -2,11 +2,13 @@
 
 > English summary: the design of the next BFT engine: the Tendermint voting
 > algorithm over a small validator mesh, with ordered membership changes,
-> durable voting records and a replaceable engine boundary. Not implemented yet.
+> durable voting records and a replaceable engine boundary. Only an in-memory
+> evaluation prototype of the voting rules exists.
 > The reasons for the choice are in [bft-selection.ja.md](bft-selection.ja.md).
 
-- 状態: 設計。**エンジンは未実装**
-- 実装済み: 投票規則の有界モデル検査 `tests/bft_voting_model.rs`
+- 状態: 設計。**製品用のエンジンは未実装**
+- 実装済み: 投票規則の有界モデル検査 `tests/bft_voting_model.rs` と、3〜4 章だけの評価用の試作
+  `src/bft_proto.rs`（`mistlib-consensus-bench` クレート。永続化、参加者変更、休止はない）
 - 数値の既定値は仮の値。実機で測って決める
 
 ## 1. 範囲と記号
@@ -140,6 +142,10 @@ GST 後に次を満たす round が来れば確定する（論文の Lemma 5〜7
 
 上限を設けると、それを超える遅延では活性の条件を満たせない。運用上の上限を付ける場合は、
 設定名と文書でその制約を示す。確定するたびに round 0 の値へ戻る。
+
+[計測](benchmarks.ja.md#43-リーダーの停止からの復旧)では、片道 25〜35 ms の網で、止まった提案者の
+順番ごとに約 3.2 秒待った。propose を 400 ms にすると約 0.9 秒になる。止まった提案者が輪番で続くと
+待ち時間が足し合わさるので、既定値と、続けて待たない方法を見直す。
 
 ## 4. 票とブロックを届ける仕組み
 

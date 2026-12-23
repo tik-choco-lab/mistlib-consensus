@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 const DOCS: &[&str] = &[
     "docs/architecture.md",
+    "docs/benchmarks.ja.md",
     "docs/bft-engine-design.ja.md",
     "docs/bft-selection.ja.md",
     "docs/hotstuff-design.md",
@@ -18,13 +19,14 @@ const DOCS: &[&str] = &[
 /// Directories (relative to the workspace root) a doc path may be relative
 /// to: the workspace root itself (`mistlib-consensus-core/src/state.rs`), the
 /// core crate's `src/` (`hotstuff/node.rs`), the core crate root
-/// (`src/mode.rs`, `tests/cluster.rs`), and the native crate root (its
-/// `tests/smoke.rs`).
+/// (`src/mode.rs`, `tests/cluster.rs`), the native crate root (its
+/// `tests/smoke.rs`), and the bench crate root (`src/sim.rs`).
 const BASES: &[&str] = &[
     "",
     "mistlib-consensus-core/src",
     "mistlib-consensus-core",
     "mistlib-consensus-native",
+    "mistlib-consensus-bench",
 ];
 
 fn workspace_root() -> PathBuf {

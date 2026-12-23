@@ -1,0 +1,21 @@
+[package]
+name = "mistlib-consensus-bench"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+publish = false
+description = "Measurement harness comparing the consensus engines. Not a library to depend on."
+
+[features]
+default = []
+# Adds both BFT engines: chained HotStuff from the core crate and the
+# evaluation-only prototype in src/bft_proto.rs. Without it only Raft is built.
+hotstuff = ["mistlib-consensus-core/hotstuff", "dep:ed25519-dalek", "dep:sha2"]
+
+[dependencies]
+mistlib-consensus-core = { path = "../mistlib-consensus-core" }
+bincode = "1.3"
+serde = { version = "1.0", features = ["derive"] }
+libc = "0.2"
+ed25519-dalek = { version = "2", optional = true }
+sha2 = { version = "0.10", optional = true }

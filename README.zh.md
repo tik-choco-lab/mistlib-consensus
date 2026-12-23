@@ -205,6 +205,10 @@ cargo run --offline --locked -p mistlib-consensus-core --features hotstuff --exa
 例如，三个 Raft 节点可容忍一个崩溃故障。三个 HotStuff 验证者可容忍零个拜占庭故障，
 四个则可容忍一个。
 
+对 HotStuff 而言，这个数量保证的是安全性，即正确的验证者不会提交互相矛盾的内容，并不保证持续推进。
+此引擎要求领导者轮换中有四个连续的验证者在线才能提交，因此四验证者集群在有一个停机期间会停止提交。
+参见[测量结果](docs/benchmarks.ja.md)（日文）。
+
 `ConsensusNode` 门面把引擎的选择隐藏在统一的 `propose` / `subscribe_committed` API 之后，因此
 模式在创建节点时选定，不会出现在你的应用代码里。
 
@@ -377,7 +381,9 @@ Raft 和可选的 HotStuff 引擎都是 sans-IO 的：一个不接触时钟、�
   以及对相关仓库的影响（英文）
 - [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md)、
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) —— BFT 协议的比较与选型，
-  以及下一个 BFT 引擎的设计（尚未实现，日文）
+  以及下一个 BFT 引擎的设计（目前只有评估用原型，日文）
+- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) —— Raft、HotStuff 与原型在 4 至 1000 个节点（Raft 最多 64 个）上的
+  测量对比，包括故障场景与复现步骤（日文）
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) —— HotStuff 投票规则、3-chain 提交、
   安全性论证与 v1 限制
 
@@ -385,6 +391,11 @@ Raft 和可选的 HotStuff 引擎都是 sans-IO 的：一个不接触时钟、�
 
 实验性质。可用于原型与研究，但未针对生产环境做加固，也未经过外部安全审计。具体而言：
 
+- **提案间隔短于往返时间时，Raft 会发送过多消息。** 如果在一次网络往返完成之前又有新命令到达，追加消息会
+  不断堆积，可能占满上行带宽。在四个节点、单程延迟 25–35 ms 的条件下，每秒 15 条命令时每条命令需要 42 条消息，
+  每秒 20 条时则需要 1,214 条。在修复之前，请合并编辑，使提案间隔明显长于往返时间。
+- **HotStuff 在容忍范围内的故障下也可能停止提交。** 领导者轮换中需要有四个连续的验证者在线。
+  四验证者集群只要有一个停机就会停止提交。已提交的内容仍保持一致。
 - **内置存储仅在内存中。** `MemoryStorage` / `MemoryBlockStore` 无法在重启后存活。对 HotStuff
   而言这不只是不便，而是**直接关乎安全性**：忘记 `last_voted_view` 或 `locked_qc` 的副本可能在
   重启后被诱导做出相互矛盾的投票。生产环境需要 `RaftStorage` / `BlockStore` 的磁盘持久化实现。

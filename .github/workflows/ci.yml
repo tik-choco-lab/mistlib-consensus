@@ -37,7 +37,7 @@ jobs:
       - name: Check that the default build leaves HotStuff out
         shell: bash
         run: |
-          for package in mistlib-consensus-core mistlib-consensus-native mistlib-consensus-wasm; do
+          for package in mistlib-consensus-core mistlib-consensus-native mistlib-consensus-wasm mistlib-consensus-bench; do
             for target in x86_64-unknown-linux-gnu wasm32-unknown-unknown; do
               tree=$(cargo tree --locked -p "$package" --target "$target" -e normal,features --prefix none)
               if grep -E '^ed25519-dalek |^mistlib-consensus-[a-z]+ feature "hotstuff"' <<<"$tree"; then

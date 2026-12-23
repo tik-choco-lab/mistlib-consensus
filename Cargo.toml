@@ -4,4 +4,9 @@ members = [
     "mistlib-consensus-core",
     "mistlib-consensus-native",
     "mistlib-consensus-wasm",
+    "mistlib-consensus-bench",
 ]
+
+# Unoptimized Ed25519 makes the signature-heavy tests take minutes.
+[profile.dev.package.curve25519-dalek]
+opt-level = 3

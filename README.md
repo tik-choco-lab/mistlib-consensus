@@ -207,6 +207,11 @@ HotStuff validators in the cluster, including the local node or validator. Three
 tolerate one crash fault. Three HotStuff validators tolerate zero Byzantine faults, and four
 tolerate one.
 
+For HotStuff this bound covers safety: correct validators never commit different commands. It does
+not guarantee progress. This engine commits only when four validators in a row in the leader
+rotation are up, so a four-validator cluster stops committing while one is down. See the
+[measurements](docs/benchmarks.ja.md) (Japanese).
+
 The `ConsensusNode` facade hides the choice behind one `propose` / `subscribe_committed` API, so
 the mode is a construction-time decision rather than something your application code sees.
 
@@ -384,7 +389,9 @@ driver that owns the timers and the event loop.
   migration notes, and the impact on related repositories
 - [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md) and
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — comparison of BFT protocols and the
-  design of the next BFT engine, not implemented yet (Japanese)
+  design of the next BFT engine, of which only an evaluation prototype exists (Japanese)
+- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft, HotStuff and the prototype measured from
+  4 to 1000 nodes (Raft up to 64), with and without faults, and how to repeat it (Japanese)
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff voting rules, the 3-chain
   commit, safety argument, and v1 limitations
 
@@ -393,6 +400,13 @@ driver that owns the timers and the event loop.
 Experimental. Usable for prototypes and research; not hardened for production. No external
 security audit has been done. Specifically:
 
+- **Raft sends too much when commands outpace the round trip.** If commands arrive faster than one
+  network round trip, append messages pile up and can saturate the uplink. With four nodes and
+  25–35 ms one-way delay, 15 commands per second took 42 messages per command and 20 per second took
+  1,214. Until this is fixed, batch edits so that proposals are well over one round trip apart.
+- **HotStuff can stop committing within its fault bound.** It needs four live validators in a row in
+  the leader rotation. With four validators, one crash is enough to stop it. Committed commands stay
+  consistent.
 - **The bundled stores are in-memory.** `MemoryStorage` / `MemoryBlockStore` do not survive a
   restart. For HotStuff this is safety-critical, not merely inconvenient: a replica that forgets
   `last_voted_view` or `locked_qc` can be induced to equivocate after a restart. Production needs

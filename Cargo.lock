@@ -554,6 +554,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mistlib-consensus-bench"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "ed25519-dalek",
+ "libc",
+ "mistlib-consensus-core",
+ "serde",
+ "sha2",
+]
+
+[[package]]
 name = "mistlib-consensus-core"
 version = "0.1.0"
 dependencies = [
