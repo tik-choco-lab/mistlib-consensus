@@ -1,0 +1,113 @@
+
+date: 2026-12-25T11:27Z
+groups: faults heal long load persist
+commit: f494ecd79bfa859967a11ac26121926d5d9c626c plus changes
+source_sha256: a6f8fe3bce4ab042cf58edf97bd73d0ff2b9f40a6c2342df6b3f645c784ab139
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 19.64 24.57 22.64
+store on: ext2/ext3
+sign_ns=11821
+verify_ns=25035
+bft_cast_vote_ns=23659
+bft_verify_vote_ns=30577
+
+date: 2026-12-25T11:27Z
+groups: large large-faults
+commit: f494ecd79bfa859967a11ac26121926d5d9c626c plus changes
+source_sha256: a6f8fe3bce4ab042cf58edf97bd73d0ff2b9f40a6c2342df6b3f645c784ab139
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 19.19 24.40 22.59
+store on: ext2/ext3
+sign_ns=15984
+verify_ns=22899
+bft_cast_vote_ns=24770
+bft_verify_vote_ns=29607
+faults heal long load persist took 623 s, 14 at a time
+
+date: 2026-12-25T11:38Z
+groups: large large-faults
+commit: f494ecd79bfa859967a11ac26121926d5d9c626c plus changes
+source_sha256: a6f8fe3bce4ab042cf58edf97bd73d0ff2b9f40a6c2342df6b3f645c784ab139
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 16.13 26.52 26.08
+store on: ext2/ext3
+sign_ns=12027
+verify_ns=23422
+bft_cast_vote_ns=23992
+bft_verify_vote_ns=26945
+
+date: 2026-12-25T11:44Z
+groups: large-faults large
+commit: f494ecd79bfa859967a11ac26121926d5d9c626c plus changes
+source_sha256: a6f8fe3bce4ab042cf58edf97bd73d0ff2b9f40a6c2342df6b3f645c784ab139
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 12.19 18.73 22.81
+store on: ext2/ext3
+sign_ns=12451
+verify_ns=22545
+bft_cast_vote_ns=24241
+bft_verify_vote_ns=28666
+
+date: 2026-12-25T11:59Z
+groups: scale live recover
+note: the machine was busy, so these runs were discarded and repeated by the next entry
+commit: f494ecd79bfa859967a11ac26121926d5d9c626c plus changes
+source_sha256: a6f8fe3bce4ab042cf58edf97bd73d0ff2b9f40a6c2342df6b3f645c784ab139
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 29.75 14.74 15.93
+store on: ext2/ext3
+sign_ns=11794
+verify_ns=20675
+bft_cast_vote_ns=23695
+bft_verify_vote_ns=27066
+scale took 137 s, 4 at a time
+
+date: 2026-12-25T12:03Z
+groups: scale recover live
+commit: f494ecd79bfa859967a11ac26121926d5d9c626c plus changes
+source_sha256: a6f8fe3bce4ab042cf58edf97bd73d0ff2b9f40a6c2342df6b3f645c784ab139
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 12.43 23.30 20.05
+store on: ext2/ext3
+sign_ns=12279
+verify_ns=20561
+bft_cast_vote_ns=23647
+bft_verify_vote_ns=27890
+large-faults large took 1170 s, 20 at a time
+scale took 100 s, 4 at a time
+recover took 880 s, 1 at a time
+live took 457 s, 1 at a time
+
+date: 2026-12-25T12:28Z
+groups: live
+commit: f494ecd79bfa859967a11ac26121926d5d9c626c plus changes
+source_sha256: a6f8fe3bce4ab042cf58edf97bd73d0ff2b9f40a6c2342df6b3f645c784ab139
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 59.69 49.76 28.52
+store on: ext2/ext3
+sign_ns=11804
+verify_ns=20727
+bft_cast_vote_ns=23678
+bft_verify_vote_ns=26916
+live took 288 s, 1 at a time

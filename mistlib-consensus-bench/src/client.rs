@@ -54,6 +54,11 @@ impl Client {
         self.commands[id as usize].0
     }
 
+    /// Commands that nobody took yet.
+    pub fn waiting(&self) -> usize {
+        self.waiting.len()
+    }
+
     fn create(&mut self, at: u64) {
         self.waiting.push_back(self.commands.len() as u64);
         self.commands.push((at, None, false));

@@ -8,9 +8,17 @@ description = "Measurement harness comparing the consensus engines. Not a librar
 
 [features]
 default = []
-# Adds both BFT engines: chained HotStuff from the core crate and the
-# evaluation-only prototype in src/bft_proto.rs. Without it only Raft is built.
+# Adds chained HotStuff from the core crate and the evaluation-only prototype in
+# src/bft_proto.rs. Without this and `bft` only Raft is built.
 hotstuff = ["mistlib-consensus-core/hotstuff", "dep:ed25519-dalek", "dep:sha2"]
+# Adds the `bft` engine of the core crate and its file store.
+bft = [
+    "mistlib-consensus-core/bft",
+    "mistlib-consensus-core/bft-op-count",
+    "dep:mistlib-consensus-native",
+    "mistlib-consensus-native?/bft",
+    "dep:tokio",
+]
 
 [dependencies]
 mistlib-consensus-core = { path = "../mistlib-consensus-core" }
@@ -19,3 +27,5 @@ serde = { version = "1.0", features = ["derive"] }
 libc = "0.2"
 ed25519-dalek = { version = "2", optional = true }
 sha2 = { version = "0.10", optional = true }
+mistlib-consensus-native = { path = "../mistlib-consensus-native", optional = true }
+tokio = { version = "1", features = ["rt"], optional = true }

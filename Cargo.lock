@@ -643,8 +643,10 @@ dependencies = [
  "ed25519-dalek",
  "libc",
  "mistlib-consensus-core",
+ "mistlib-consensus-native",
  "serde",
  "sha2",
+ "tokio",
 ]
 
 [[package]]

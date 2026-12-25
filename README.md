@@ -409,9 +409,10 @@ driver that owns the timers and the event loop.
 - [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md) and
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — comparison of BFT protocols and the
   design of the `bft` engine, with what was verified and what is missing (Japanese)
-- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft, HotStuff and an evaluation prototype
-  (separate from the `bft` engine) measured from 4 to 1000 nodes (Raft up to 64), with and without
-  faults, and how to repeat it (Japanese)
+- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft, HotStuff and the `bft` engine
+  compared from 4 to 1000 nodes, with and without faults, and how to repeat it. Raft goes up to 100
+  nodes; beyond 64, `bft` runs with learners, next to an evaluation prototype where all nodes vote
+  (Japanese)
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff voting rules, the 3-chain
   commit, safety argument, and v1 limitations
 
@@ -423,10 +424,13 @@ security audit has been done. Specifically:
 - **Raft sends too much when commands outpace the round trip.** If commands arrive faster than one
   network round trip, append messages pile up and can saturate the uplink. With four nodes and
   25–35 ms one-way delay, 15 commands per second took 42 messages per command and 20 per second took
-  1,214. Until this is fixed, batch edits so that proposals are well over one round trip apart.
+  1,207. Until this is fixed, batch edits so that proposals are well over one round trip apart.
 - **HotStuff can stop committing within its fault bound.** It needs four live validators in a row in
   the leader rotation. With four validators, one crash is enough to stop it. Committed commands stay
   consistent.
+- **The `bft` engine waits for each crashed proposer.** With the default timeouts and a 25–35 ms
+  one-way delay, commits pause for about 3.2 seconds per crashed proposer. Crashed proposers next to
+  each other in the rotation add up: about 30 seconds with 5 of 16 validators down.
 - **The bundled Raft and HotStuff stores are in-memory.** `MemoryStorage` / `MemoryBlockStore` do not survive a
   restart. For HotStuff this is safety-critical, not merely inconvenient: a replica that forgets
   `last_voted_view` or `locked_qc` can be induced to equivocate after a restart. Production needs

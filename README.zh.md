@@ -401,8 +401,9 @@ Raft 和可选的 HotStuff 引擎都是 sans-IO 的：一个不接触时钟、�
 - [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md)、
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) —— BFT 协议的比较与选型，
   以及 `bft` 引擎的设计、已验证的范围和未实现的部分（日文）
-- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) —— Raft、HotStuff 与评估用原型（独立于 `bft` 引擎）在 4 至 1000 个节点
-  （Raft 最多 64 个）上的测量对比，包括故障场景与复现步骤（日文）
+- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) —— Raft、HotStuff 与 `bft` 引擎在 4 至 1000 个节点上的测量对比，
+  包括故障场景与复现步骤。Raft 最多 100 个节点；超过 64 个节点时，`bft` 以加入学习者的方式测量，
+  所有节点都投票的情形则用评估用原型测量（日文）
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) —— HotStuff 投票规则、3-chain 提交、
   安全性论证与 v1 限制
 
@@ -412,9 +413,11 @@ Raft 和可选的 HotStuff 引擎都是 sans-IO 的：一个不接触时钟、�
 
 - **提案间隔短于往返时间时，Raft 会发送过多消息。** 如果在一次网络往返完成之前又有新命令到达，追加消息会
   不断堆积，可能占满上行带宽。在四个节点、单程延迟 25–35 ms 的条件下，每秒 15 条命令时每条命令需要 42 条消息，
-  每秒 20 条时则需要 1,214 条。在修复之前，请合并编辑，使提案间隔明显长于往返时间。
+  每秒 20 条时则需要 1,207 条。在修复之前，请合并编辑，使提案间隔明显长于往返时间。
 - **HotStuff 在容忍范围内的故障下也可能停止提交。** 领导者轮换中需要有四个连续的验证者在线。
   四验证者集群只要有一个停机就会停止提交。已提交的内容仍保持一致。
+- **`bft` 引擎会为每个停机的提案者等待。** 在默认超时和 25–35 ms 单程延迟下，每遇到一个停机的提案者，
+  提交会中断约 3.2 秒。若停机的提案者在轮换中相邻，等待时间会累加：16 个验证者中有 5 个停机时约为 30 秒。
 - **Raft 和 HotStuff 的内置存储仅在内存中。** `MemoryStorage` / `MemoryBlockStore` 无法在重启后存活。对 HotStuff
   而言这不只是不便，而是**直接关乎安全性**：忘记 `last_voted_view` 或 `locked_qc` 的副本可能在
   重启后被诱导做出相互矛盾的投票。生产环境需要 `RaftStorage` / `BlockStore` 的磁盘持久化实现。

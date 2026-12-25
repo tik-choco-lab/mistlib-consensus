@@ -4,12 +4,23 @@
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use mistlib_consensus_core::hotstuff::crypto::CryptoProvider;
 use mistlib_consensus_core::NodeId;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 thread_local! {
     static OPS: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+    static MEMO: RefCell<Option<Memo>> = const { RefCell::new(None) };
+}
+
+/// Results by signer, digest and signature.
+type Memo = HashMap<(NodeId, [u8; 32], Vec<u8>), bool>;
+
+/// Makes this thread verify each distinct signature only once. The nodes of a
+/// simulation share the thread, so large clusters run much faster. Every call
+/// still counts, but the CPU time no longer means anything.
+pub fn memoize() {
+    MEMO.with(|m| *m.borrow_mut() = Some(HashMap::new()));
 }
 
 /// `(signatures made, signatures verified)` on this thread so far.
@@ -64,9 +75,23 @@ impl CryptoProvider for CountingCrypto {
 
     fn verify(&self, signer: &NodeId, digest: &[u8; 32], sig: &[u8]) -> bool {
         OPS.with(|o| o.set((o.get().0, o.get().1 + 1)));
-        let (Some(key), Ok(sig)) = (self.registry.get(signer), Signature::from_slice(sig)) else {
-            return false;
+        let check = || {
+            let (Some(key), Ok(sig)) = (self.registry.get(signer), Signature::from_slice(sig))
+            else {
+                return false;
+            };
+            key.verify(digest, &sig).is_ok()
         };
-        key.verify(digest, &sig).is_ok()
+        MEMO.with(|memo| match memo.borrow_mut().as_mut() {
+            None => check(),
+            Some(memo) => {
+                if memo.len() > 1_000_000 {
+                    memo.clear();
+                }
+                *memo
+                    .entry((signer.clone(), *digest, sig.to_vec()))
+                    .or_insert_with(check)
+            }
+        })
     }
 }

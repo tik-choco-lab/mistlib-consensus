@@ -2,22 +2,20 @@
 //! channels, wall-clock timers. No network delay is added.
 
 use crate::client::{decode, Client, Load};
-use crate::engine::{crypto_ops, Act, Engine, Factory, Kind, TIMER_SLOTS};
+use crate::engine::{crypto_ops, Act, Conduct, Engine, Factory, Setup, TIMER_SLOTS};
 use crate::stats::{ms, peak_rss_kib, percentile, thread_cpu_ns, Row};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 
 pub struct Config {
-    pub kind: Kind,
-    pub n: usize,
+    pub setup: Setup,
     pub load: Load,
     pub batch: usize,
     pub payload: usize,
     pub warmup_ms: u64,
     pub duration_ms: u64,
-    pub timeout_ms: Option<u64>,
 }
 
 type Packet = (usize, Arc<[u8]>);
@@ -30,6 +28,10 @@ struct Totals {
     verified: u64,
     cpu_ns: u64,
     commits: u64,
+    persists: u64,
+    persisted_bytes: u64,
+    evidence: u64,
+    halted: u64,
     log: Vec<u64>,
     latencies: Vec<u64>,
 }
@@ -40,6 +42,9 @@ struct Node {
     inbox: Receiver<Packet>,
     peers: Arc<Vec<Sender<Packet>>>,
     client: Arc<Mutex<Client>>,
+    /// Commands nobody took yet. Saves the lock when there are none.
+    waiting: Arc<AtomicUsize>,
+    voters: usize,
     timers: [Option<Instant>; TIMER_SLOTS],
     origin: Instant,
     warmup_us: u64,
@@ -98,28 +103,47 @@ impl Node {
                     Act::Send { to, bytes, .. } => self.send(to, bytes),
                     Act::Broadcast { bytes, .. } => {
                         for step in 1..self.peers.len() {
-                            self.send((self.me + step) % self.peers.len(), bytes.clone());
+                            let to = (self.me + step) % self.peers.len();
+                            if self.me < self.voters || to < self.voters {
+                                self.send(to, bytes.clone());
+                            }
                         }
                     }
                     Act::SetTimer { slot, after_us } => {
                         self.timers[slot] = Some(Instant::now() + Duration::from_micros(after_us));
                     }
                     Act::Commit(entries) => self.commit(entries),
+                    Act::Persisted { bytes } => {
+                        if self.now() >= self.warmup_us {
+                            self.totals.persists += 1;
+                            self.totals.persisted_bytes += bytes as u64;
+                        }
+                    }
+                    Act::Count("evidence") => self.totals.evidence += 1,
+                    Act::Count("halted") => self.totals.halted += 1,
+                    Act::Count(_) => {}
                     Act::WantCommands => {
-                        let commands = self.client.lock().unwrap().take(self.now(), self.batch);
+                        let commands = self.take();
                         todo.extend(self.engine.propose(commands));
                     }
                 }
             }
-            if !self.engine.accepts_now() {
+            if !self.engine.accepts_now() || self.waiting.load(Ordering::Relaxed) == 0 {
                 return;
             }
-            let commands = self.client.lock().unwrap().take(self.now(), self.batch);
+            let commands = self.take();
             if commands.is_empty() {
                 return;
             }
             todo.extend(self.engine.propose(commands));
         }
+    }
+
+    fn take(&self) -> Vec<Vec<u8>> {
+        let mut client = self.client.lock().unwrap();
+        let commands = client.take(self.now(), self.batch);
+        self.waiting.store(client.waiting(), Ordering::Relaxed);
+        commands
     }
 
     fn send(&mut self, to: usize, bytes: Arc<[u8]>) {
@@ -142,12 +166,14 @@ impl Node {
                 self.totals.latencies.push(now - client.created_at(id));
             }
         }
+        self.waiting.store(client.waiting(), Ordering::Relaxed);
     }
 }
 
 pub fn run(config: &Config) -> Result<Row, String> {
-    let n = config.n;
-    let factory = Factory::new(config.kind, n, 1, config.timeout_ms)?;
+    let n = config.setup.n;
+    let factory = Factory::new(config.setup.clone())?;
+    let waiting = Arc::new(AtomicUsize::new(0));
     let mut client = Client::new(config.load, config.payload, 30_000_000);
     client.tick(0);
     let client = Arc::new(Mutex::new(client));
@@ -166,10 +192,12 @@ pub fn run(config: &Config) -> Result<Row, String> {
             .map(|(me, inbox)| {
                 let node = Node {
                     me,
-                    engine: factory.build(me, false),
+                    engine: factory.build(me, Conduct::Correct),
                     inbox,
                     peers: peers.clone(),
                     client: client.clone(),
+                    waiting: waiting.clone(),
+                    voters: config.setup.voters,
                     timers: [None; TIMER_SLOTS],
                     origin,
                     warmup_us,
@@ -187,7 +215,9 @@ pub fn run(config: &Config) -> Result<Row, String> {
         while origin.elapsed() < end {
             std::thread::sleep(Duration::from_millis(20));
             let now = origin.elapsed().as_micros() as u64;
-            client.lock().unwrap().tick(now);
+            let mut client = client.lock().unwrap();
+            client.tick(now);
+            waiting.store(client.waiting(), Ordering::Relaxed);
         }
         stop.store(true, Ordering::Relaxed);
         handles.into_iter().map(|h| h.join().unwrap()).collect()
@@ -211,8 +241,11 @@ pub fn run(config: &Config) -> Result<Row, String> {
 
     let mut row = Row::default();
     row.push("mode", "live");
-    row.push("engine", config.kind.name());
+    row.push("engine", config.setup.kind.name());
     row.push("n", n);
+    row.push("voters", config.setup.voters);
+    let store = config.setup.store.as_ref().map_or("memory", |_| "file");
+    row.push("store", store);
     row.push("load", format!("{:?}", config.load));
     row.push("batch", config.batch);
     row.push("payload", config.payload);
@@ -225,10 +258,17 @@ pub fn run(config: &Config) -> Result<Row, String> {
     row.push("msgs_per_cmd", per_command(sum(|t| t.messages)));
     row.push("bytes_per_cmd", per_command(sum(|t| t.bytes)));
     row.push("verify_per_cmd", per_command(sum(|t| t.verified)));
+    row.push("persists_per_cmd", per_command(sum(|t| t.persists)));
+    row.push(
+        "persisted_bytes_per_cmd",
+        per_command(sum(|t| t.persisted_bytes)),
+    );
     row.push("cpu_us_per_cmd", per_command(sum(|t| t.cpu_ns) / 1000));
     let cores = sum(|t| t.cpu_ns) as f64 / 1e9 / seconds;
     row.push("cpu_cores", format!("{cores:.2}"));
     row.push("peak_rss_kib", peak_rss_kib());
     row.push("agree", agree);
+    row.push("evidence", sum(|t| t.evidence));
+    row.push("halted", sum(|t| t.halted));
     Ok(row)
 }

@@ -16,7 +16,7 @@ This page records a technical separation. It is not a legal conclusion.
 | `mistlib-consensus-core` | Raft, `ConsensusNode<S>`, `ConsensusMode::Trusted`, `CommittedCommand` | the `hotstuff` module, `HotStuffNode`, `ConsensusMode::Untrusted`, `ConsensusNode::untrusted`, and the `ed25519-dalek` and `sha2` dependencies |
 | `mistlib-consensus-native` | `spawn_native`, `TokioRuntime`, core re-exports | the core items above, through its re-exports |
 | `mistlib-consensus-wasm` | `WasmRaftNode`, `WasmRuntime`, `CallbackTransport` for Raft | `HotStuffTransport` for `CallbackTransport` |
-| `mistlib-consensus-bench` (not published) | the harness with Raft | HotStuff and the evaluation-only BFT prototype in the harness |
+| `mistlib-consensus-bench` (not published) | the harness with Raft | HotStuff and the evaluation-only BFT prototype in the harness. Its separate `bft` feature adds the `bft` engine |
 
 - `sha2` still appears in the default dependency tree because `mistlib-core`
   uses it. `ed25519-dalek` does not.

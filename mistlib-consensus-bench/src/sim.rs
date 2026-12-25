@@ -5,7 +5,7 @@
 
 use crate::alloc::heap_bytes_of;
 use crate::client::{decode, encode, Client, Load, EVIL};
-use crate::engine::{crypto_ops, Act, Engine, Factory, Kind, Rng, TIMER_SLOTS};
+use crate::engine::{crypto_ops, Act, Conduct, Engine, Factory, Kind, Rng, Setup, TIMER_SLOTS};
 use crate::stats::{ms, peak_rss_kib, percentile, thread_cpu_ns, Row};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap, HashSet, VecDeque};
@@ -20,6 +20,11 @@ pub enum Fault {
     Crash,
     /// One non-leader is unreachable from `fault_ms` to `heal_ms`.
     Isolate,
+    /// The leader stops at `fault_ms` and restarts from its durable state at
+    /// `heal_ms`.
+    Restart,
+    /// Every node does so, like in a power cut.
+    RestartAll,
     /// Two halves cannot reach each other from `fault_ms` to `heal_ms`.
     Partition,
     /// Each faulty node runs two copies of itself with the same key. One copy
@@ -36,12 +41,14 @@ pub enum Fault {
 }
 
 impl Fault {
-    pub const ALL: [(&'static str, Fault); 10] = [
+    pub const ALL: [(&'static str, Fault); 12] = [
         ("none", Fault::None),
         ("crash-leader", Fault::CrashLeader),
         ("crash", Fault::Crash),
         ("isolate", Fault::Isolate),
         ("partition", Fault::Partition),
+        ("restart", Fault::Restart),
+        ("restart-all", Fault::RestartAll),
         ("equivocate", Fault::Equivocate),
         ("fork", Fault::Fork),
         ("bad-signature", Fault::BadSignature),
@@ -74,6 +81,8 @@ pub struct Costs {
     pub byte_ns: u64,
     pub sign_ns: u64,
     pub verify_ns: u64,
+    /// Per write of a safety record. Only the `bft` engine reports these.
+    pub persist_ns: u64,
 }
 
 impl Default for Costs {
@@ -83,6 +92,7 @@ impl Default for Costs {
             byte_ns: 1,
             sign_ns: 12_000,
             verify_ns: 25_000,
+            persist_ns: 0,
         }
     }
 }
@@ -91,6 +101,8 @@ impl Default for Costs {
 pub struct Config {
     pub kind: Kind,
     pub n: usize,
+    /// Nodes that vote. The others only follow, connected to the voters.
+    pub voters: usize,
     pub seed: u64,
     pub load: Load,
     pub batch: usize,
@@ -112,6 +124,8 @@ pub struct Config {
     pub heal_ms: u64,
     pub slow_ms: u64,
     pub costs: Costs,
+    /// See [`crate::crypto::memoize`]. Leaves the CPU columns empty.
+    pub memo: bool,
 }
 
 impl Config {
@@ -119,6 +133,7 @@ impl Config {
         Self {
             kind,
             n,
+            voters: n,
             seed: 1,
             load: Load::Closed(256),
             batch: 64,
@@ -136,7 +151,11 @@ impl Config {
             fault_ms: 5_000,
             heal_ms: 10_000,
             slow_ms: 300,
-            costs: Costs::default(),
+            costs: Costs {
+                verify_ns: kind.verify_ns(),
+                ..Costs::default()
+            },
+            memo: false,
         }
     }
 }
@@ -209,6 +228,10 @@ struct Sim<'a> {
     /// Isolated node and the sequence it has to reach.
     rejoin: Option<(usize, u64)>,
     sent: BTreeMap<&'static str, (u64, u64)>,
+    /// `Act::Count` of the correct nodes, warm-up included.
+    counts: BTreeMap<&'static str, u64>,
+    /// Records stored by the correct nodes, and their bytes.
+    persisted: (u64, u64),
     signed: u64,
     verified: u64,
     cpu_ns: u64,
@@ -218,10 +241,10 @@ struct Sim<'a> {
 fn faulty_nodes(config: &Config) -> Vec<usize> {
     let count = match config.fault {
         Fault::Forge => 1,
-        _ => config.faulty.min(config.n - 1),
+        _ => config.faulty.min(config.voters - 1),
     };
     if config.spread {
-        (0..count).map(|i| i * config.n / count).collect()
+        (0..count).map(|i| i * config.voters / count).collect()
     } else {
         (0..count).collect()
     }
@@ -230,7 +253,21 @@ fn faulty_nodes(config: &Config) -> Vec<usize> {
 impl<'a> Sim<'a> {
     fn new(config: &'a Config) -> Result<Self, String> {
         let n = config.n;
-        let factory = Factory::new(config.kind, n, config.seed, config.timeout_ms)?;
+        let factory = Factory::new(Setup {
+            kind: config.kind,
+            n,
+            voters: config.voters,
+            seed: config.seed,
+            timeout_ms: config.timeout_ms,
+            store: None,
+        })?;
+        if matches!(config.fault, Fault::Restart | Fault::RestartAll) {
+            factory.build(0, Conduct::Correct).restart()?;
+        }
+        if config.memo {
+            #[cfg(feature = "hotstuff")]
+            crate::crypto::memoize();
+        }
         let byzantine: HashSet<usize> = if config.fault.is_byzantine() {
             faulty_nodes(config).into_iter().collect()
         } else {
@@ -245,12 +282,21 @@ impl<'a> Sim<'a> {
             } else {
                 &[Twin::Only]
             };
+            let conduct = match config.fault {
+                Fault::BadSignature if faulty => Conduct::BadSignature,
+                _ if copies.len() == 2 => Conduct::Twin,
+                _ => Conduct::Correct,
+            };
             for &copy in copies {
+                let conduct = match copy {
+                    Twin::B => Conduct::SecondTwin,
+                    _ => conduct,
+                };
                 slots.push(instances.len());
                 instances.push(Instance {
                     node,
                     copy,
-                    engine: factory.build(node, faulty && config.fault == Fault::BadSignature),
+                    engine: factory.build(node, conduct),
                     alive: true,
                     correct: !faulty,
                     busy_until: 0,
@@ -293,6 +339,8 @@ impl<'a> Sim<'a> {
             recover_from: None,
             rejoin: None,
             sent: BTreeMap::new(),
+            counts: BTreeMap::new(),
+            persisted: (0, 0),
             signed: 0,
             verified: 0,
             cpu_ns: 0,
@@ -385,8 +433,12 @@ impl<'a> Sim<'a> {
                     Act::Send { to, bytes, kind } => self.send(at, to, &bytes, kind),
                     Act::Broadcast { bytes, kind } => {
                         let me = self.instances[at].node;
+                        let voters = self.config.voters;
                         for step in 1..self.config.n {
-                            self.send(at, (me + step) % self.config.n, &bytes, kind);
+                            let to = (me + step) % self.config.n;
+                            if me < voters || to < voters {
+                                self.send(at, to, &bytes, kind);
+                            }
                         }
                     }
                     Act::SetTimer { slot, after_us } => {
@@ -397,6 +449,17 @@ impl<'a> Sim<'a> {
                         self.schedule(due, What::Timer { at, slot, epoch });
                     }
                     Act::Commit(entries) => self.commit(at, entries),
+                    Act::Persisted { bytes } => {
+                        if self.instances[at].correct && self.measuring() {
+                            self.persisted.0 += 1;
+                            self.persisted.1 += bytes as u64;
+                        }
+                    }
+                    Act::Count(what) => {
+                        if self.instances[at].correct || what == "evil_proposals" {
+                            *self.counts.entry(what).or_default() += 1;
+                        }
+                    }
                     Act::WantCommands => {
                         let commands = self.commands_for(at);
                         let more = self.charge(at, 0, |e| e.propose(commands));
@@ -408,7 +471,7 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
-            if !self.instances[at].engine.accepts_now() {
+            if !self.takes_commands(at) {
                 return;
             }
             let commands = self.client.take(self.now, self.config.batch);
@@ -417,6 +480,15 @@ impl<'a> Sim<'a> {
             }
             acts = self.charge(at, 0, |e| e.propose(commands));
         }
+    }
+
+    fn takes_commands(&self, at: usize) -> bool {
+        let instance = &self.instances[at];
+        // Raft has one entry point, faulty or not. Where any node will do,
+        // clients use a correct one.
+        instance.alive
+            && instance.engine.accepts_now()
+            && (instance.correct || self.config.kind == Kind::Raft)
     }
 
     fn commands_for(&mut self, at: usize) -> Vec<Vec<u8>> {
@@ -448,11 +520,16 @@ impl<'a> Sim<'a> {
                 _ => 0,
             })
             .sum();
+        let persisted = acts
+            .iter()
+            .filter(|act| matches!(act, Act::Persisted { .. }))
+            .count() as u64;
         let costs = &self.config.costs;
         let cost_ns = costs.message_ns
             + (input + encoded) as u64 * costs.byte_ns
             + signed * costs.sign_ns
-            + verified * costs.verify_ns;
+            + verified * costs.verify_ns
+            + persisted * costs.persist_ns;
         instance.busy_until = instance.busy_until.max(self.now) + cost_ns / 1000;
         if measuring && instance.correct {
             self.signed += signed;
@@ -531,8 +608,10 @@ impl<'a> Sim<'a> {
                 }
                 self.recover_from = Some(self.now);
             }
+            Fault::Restart => self.instances[leader].alive = false,
+            Fault::RestartAll => self.instances.iter_mut().for_each(|i| i.alive = false),
             Fault::Isolate => {
-                let node = (leader + config.n / 2) % config.n;
+                let node = (leader + config.voters / 2) % config.voters;
                 let mut groups = vec![0; config.n];
                 groups[node] = 1;
                 self.groups = Some(groups);
@@ -562,6 +641,28 @@ impl<'a> Sim<'a> {
                 let node = groups.iter().position(|&g| g == 1).unwrap();
                 self.rejoin = Some((node, self.canonical.len() as u64));
             }
+        }
+        let down: Vec<_> = (0..self.instances.len())
+            .filter(|&at| !self.instances[at].alive)
+            .collect();
+        if !matches!(self.config.fault, Fault::Restart | Fault::RestartAll) || down.is_empty() {
+            return;
+        }
+        self.recover_from = Some(self.now);
+        if self.config.fault == Fault::Restart {
+            let node = self.instances[down[0]].node;
+            self.rejoin = Some((node, self.canonical.len() as u64));
+        }
+        for &at in &down {
+            let instance = &mut self.instances[at];
+            instance.applied = instance.engine.restart().expect("checked at the start");
+            instance.alive = true;
+            for epoch in &mut instance.timers {
+                *epoch += 1;
+            }
+        }
+        for at in down {
+            self.drive(at, 0, |e| e.start());
         }
     }
 
@@ -596,9 +697,11 @@ impl<'a> Sim<'a> {
                 What::Tick => {
                     self.client.tick(self.now);
                     // An engine that accepts commands at any time gets the new
-                    // ones right away.
-                    for at in 0..self.instances.len() {
-                        if self.instances[at].alive && self.instances[at].engine.accepts_now() {
+                    // ones right away, a different node each time.
+                    let count = self.instances.len();
+                    let first = (self.now / TICK_US) as usize;
+                    for at in (0..count).map(|i| (first + i) % count) {
+                        if self.client.waiting() > 0 && self.takes_commands(at) {
                             self.drive(at, 0, |_| Vec::new());
                         }
                     }
@@ -665,6 +768,7 @@ impl<'a> Sim<'a> {
         row.push("mode", "sim");
         row.push("engine", config.kind.name());
         row.push("n", config.n);
+        row.push("voters", config.voters);
         row.push("seed", config.seed);
         row.push("load", format!("{:?}", config.load));
         row.push("batch", config.batch);
@@ -680,7 +784,8 @@ impl<'a> Sim<'a> {
         row.push("fault", config.fault.name());
         let faulty = match config.fault {
             Fault::None | Fault::Partition => 0,
-            Fault::CrashLeader | Fault::Isolate | Fault::Forge => 1,
+            Fault::CrashLeader | Fault::Isolate | Fault::Forge | Fault::Restart => 1,
+            Fault::RestartAll => config.n,
             _ => config.faulty,
         };
         row.push("faulty", faulty);
@@ -702,12 +807,23 @@ impl<'a> Sim<'a> {
         row.push("signed", self.signed);
         row.push("verified", self.verified);
         row.push("verify_per_cmd", per_command(self.verified as f64));
-        row.push("cpu_us_per_cmd", per_command(self.cpu_ns as f64 / 1000.0));
+        let cpu = |text: String| if config.memo { String::new() } else { text };
+        row.push(
+            "cpu_us_per_cmd",
+            cpu(per_command(self.cpu_ns as f64 / 1000.0)),
+        );
         let share = self.cpu_ns as f64 / 1e9 / seconds / count * 100.0;
-        row.push("cpu_pct_per_node", format!("{share:.3}"));
+        row.push("cpu_pct_per_node", cpu(format!("{share:.3}")));
+        row.push("persists", self.persisted.0);
+        row.push("persisted_bytes", self.persisted.1);
+        for what in ["evidence", "halted", "refused", "evil_proposals"] {
+            row.push(what, self.counts.get(what).unwrap_or(&0));
+        }
         row.push("recovery_ms", ms(recovery));
         row.push("max_gap_ms", ms(max_gap));
         row.push("violations", violations);
+        let evil = self.canonical.iter().filter(|&id| id & EVIL != 0).count();
+        row.push("evil_commands", evil);
         row.push(
             "progressing_nodes",
             format!("{progressing}/{}", correct.len()),

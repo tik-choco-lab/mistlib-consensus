@@ -20,9 +20,10 @@ The standard build contains Raft only. HotStuff is compiled when the
 `hotstuff` Cargo feature is enabled; everything about it below assumes that
 feature. The `bft` feature adds a second, separate BFT engine; see
 [below](#bft-engine) and [`bft-engine-design.ja.md`](bft-engine-design.ja.md)
-(Japanese). The bench crate has its own in-memory prototype of the same voting
-rules, used only for the measurements in [`benchmarks.ja.md`](benchmarks.ja.md)
-(Japanese); it is not the `bft` engine. See [`hotstuff-feature.md`](hotstuff-feature.md) for what the feature
+(Japanese). The bench crate runs all engines for the measurements in
+[`benchmarks.ja.md`](benchmarks.ja.md) (Japanese). It also has its own in-memory
+prototype of the same voting rules, used only where more than 64 nodes vote,
+which the `bft` engine does not allow. See [`hotstuff-feature.md`](hotstuff-feature.md) for what the feature
 gates and how it affects related repositories.
 
 Both engines follow the same sans-IO pattern. The Raft variants are

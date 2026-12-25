@@ -12,6 +12,8 @@ hotstuff = ["dep:ed25519-dalek", "dep:sha2"]
 # BFT engine for untrusted meshes (`bft` module). Opt-in and experimental.
 # See docs/bft-engine-design.ja.md.
 bft = ["dep:ed25519-dalek", "dep:sha2"]
+# Counts signature operations per thread. Only for mistlib-consensus-bench.
+bft-op-count = ["bft"]
 
 [dependencies]
 mistlib-core = { git = "https://github.com/tik-choco-lab/mistlib.git", tag = "v0.7.1" }

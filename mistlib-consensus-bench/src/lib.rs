@@ -4,6 +4,8 @@
 //! network in virtual time, [`live`] runs every node on its own OS thread.
 
 pub mod alloc;
+#[cfg(feature = "bft")]
+pub mod bft_engine;
 #[cfg(feature = "hotstuff")]
 pub mod bft_proto;
 pub mod client;

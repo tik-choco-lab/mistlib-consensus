@@ -10,6 +10,25 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt;
 
+/// Signature operations of the calling thread, for measurements.
+#[cfg(feature = "bft-op-count")]
+pub mod op_count {
+    use std::cell::Cell;
+
+    thread_local! {
+        static OPS: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+    }
+
+    pub(super) fn add(signed: u64, verified: u64) {
+        OPS.with(|ops| ops.set((ops.get().0 + signed, ops.get().1 + verified)));
+    }
+
+    /// `(signatures made, signatures verified)` so far.
+    pub fn get() -> (u64, u64) {
+        OPS.with(Cell::get)
+    }
+}
+
 fn write_hex(f: &mut fmt::Formatter<'_>, bytes: &[u8]) -> fmt::Result {
     bytes.iter().try_for_each(|b| write!(f, "{b:02x}"))
 }
@@ -88,6 +107,8 @@ impl fmt::Debug for Signature {
 
 impl ValidatorId {
     pub(crate) fn verify(&self, digest: &[u8; 32], signature: &Signature) -> bool {
+        #[cfg(feature = "bft-op-count")]
+        op_count::add(0, 1);
         let mut bytes = [0; 64];
         bytes[..32].copy_from_slice(&signature.0);
         bytes[32..].copy_from_slice(&signature.1);
@@ -124,6 +145,8 @@ impl ValidatorKey {
     }
 
     pub(crate) fn sign(&self, digest: &[u8; 32]) -> Signature {
+        #[cfg(feature = "bft-op-count")]
+        op_count::add(1, 0);
         let bytes = self.0.sign(digest).to_bytes();
         let (mut a, mut b) = ([0; 32], [0; 32]);
         a.copy_from_slice(&bytes[..32]);

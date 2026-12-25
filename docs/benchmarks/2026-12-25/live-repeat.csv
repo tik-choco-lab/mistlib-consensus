@@ -1,0 +1,41 @@
+mode,engine,n,voters,store,load,batch,payload,duration_ms,commands,throughput_cps,p50_ms,p95_ms,p99_ms,msgs_per_cmd,bytes_per_cmd,verify_per_cmd,persists_per_cmd,persisted_bytes_per_cmd,cpu_us_per_cmd,cpu_cores,peak_rss_kib,agree,evidence,halted,args
+live,bft-proto,1000,1000,memory,Closed(1),64,128,5000,2,0.4,2755.34,3627.71,3985.64,2419073.14,1807628566.14,1723627.99,0.00,0.00,71316259.59,31.59,1585452,true,0,0,--engine bft-proto --n 1000 --window 1 --duration-ms 5000
+live,bft-proto,1000,1000,memory,Closed(256),64,128,5000,139,27.8,4281.16,6844.13,7196.85,39903.46,37524473.62,28064.51,0.00,0.00,1188323.70,33.02,1962264,true,0,0,--engine bft-proto --n 1000 --window 256 --duration-ms 5000
+live,bft-proto,100,100,memory,Closed(1),64,128,5000,258,51.6,23.95,42.40,57.33,19965.80,2849367.83,15283.07,0.00,0.00,552860.41,28.55,405672,true,0,0,--engine bft-proto --n 100 --window 1 --duration-ms 5000
+live,bft-proto,100,100,memory,Closed(256),64,128,5000,16277,3255.4,83.59,100.42,111.56,311.93,60414.87,240.13,0.00,0.00,8800.80,28.65,804348,true,0,0,--engine bft-proto --n 100 --window 256 --duration-ms 5000
+live,bft-proto,300,300,memory,Closed(1),64,128,5000,28,5.7,214.00,315.53,390.74,179107.17,44965370.61,142432.75,0.00,0.00,5405837.80,30.74,500532,true,0,0,--engine bft-proto --n 300 --window 1 --duration-ms 5000
+live,bft-proto,300,300,memory,Closed(256),64,128,5000,1784,356.9,751.83,874.94,949.67,2881.31,844651.25,2252.51,0.00,0.00,85990.54,30.69,632324,true,0,0,--engine bft-proto --n 300 --window 256 --duration-ms 5000
+live,bft,1000,16,memory,Closed(1),64,128,5000,85,17.0,66.34,99.28,139.59,87590.95,24359147.60,26456.37,1033.02,2791782.82,1620390.72,27.55,452628,true,0,0,--engine bft --n 1000 --voters 16 --window 1 --duration-ms 5000
+live,bft,1000,16,memory,Closed(256),64,128,5000,2640,528.0,547.75,717.54,731.74,4108.25,4305435.26,175.67,7.42,176067.65,46512.03,24.56,1910852,true,0,0,--engine bft --n 1000 --voters 16 --window 256 --duration-ms 5000
+live,bft,100,16,memory,Closed(1),64,128,5000,1098,219.7,5.49,7.69,10.02,6412.00,1109126.42,2579.07,132.97,321094.60,127613.84,28.04,349756,true,0,0,--engine bft --n 100 --voters 16 --window 1 --duration-ms 5000
+live,bft,100,16,memory,Closed(256),64,128,5000,87165,17433.0,14.71,27.84,52.26,96.47,70156.20,19.02,0.99,22754.03,1470.85,25.64,3107516,true,0,0,--engine bft --n 100 --voters 16 --window 256 --duration-ms 5000
+live,bft,16,16,memory,Closed(1),64,128,5000,3862,772.3,1.56,2.51,4.05,754.03,131127.35,402.10,49.00,90551.81,17174.57,13.26,185724,true,0,0,--engine bft --n 16 --window 1 --duration-ms 5000
+live,bft,16,16,file,Closed(1),64,128,5000,1201,240.2,4.56,5.25,6.29,760.34,133419.98,415.08,49.02,90581.05,16841.34,4.05,14128,true,0,0,--engine bft --n 16 --window 1 --duration-ms 5000 --store STORE
+live,bft,16,16,memory,Closed(256),64,128,5000,329454,65890.8,4.21,6.14,8.47,20.79,9932.61,3.06,0.38,8388.27,200.34,13.20,1626488,true,0,0,--engine bft --n 16 --window 256 --duration-ms 5000
+live,bft,16,16,file,Closed(256),64,128,5000,67366,13473.1,9.74,11.95,44.49,27.09,13045.05,6.32,0.75,9020.62,343.25,4.62,129964,true,0,0,--engine bft --n 16 --window 256 --duration-ms 5000 --store STORE
+live,bft,300,16,memory,Closed(1),64,128,5000,357,71.3,16.75,25.26,42.02,20969.05,4182809.37,7708.75,332.99,870131.12,398394.44,28.42,382108,true,0,0,--engine bft --n 300 --voters 16 --window 1 --duration-ms 5000
+live,bft,300,16,memory,Closed(256),64,128,5000,22674,4534.9,48.60,145.88,178.15,442.23,368402.01,50.89,2.26,56487.45,5460.88,24.76,2679688,true,0,0,--engine bft --n 300 --voters 16 --window 256 --duration-ms 5000
+live,bft,31,31,memory,Closed(1),64,128,5000,1897,379.3,3.23,5.08,6.17,2891.22,534296.59,1475.34,93.95,283980.25,71183.13,27.00,309628,true,0,0,--engine bft --n 31 --window 1 --duration-ms 5000
+live,bft,31,31,file,Closed(1),64,128,5000,857,171.4,6.67,7.72,9.68,2907.70,526561.63,1580.06,94.03,284201.34,68578.41,11.75,27116,true,0,0,--engine bft --n 31 --window 1 --duration-ms 5000 --store STORE
+live,bft,31,31,memory,Closed(256),64,128,5000,178559,35711.9,7.68,11.38,16.18,51.99,30934.94,11.33,0.72,16655.15,749.35,26.76,2091016,true,0,0,--engine bft --n 31 --window 256 --duration-ms 5000
+live,bft,31,31,file,Closed(256),64,128,5000,88192,17638.4,14.67,18.82,59.36,52.76,31057.59,12.20,0.73,16667.19,752.58,13.27,483116,true,0,0,--engine bft --n 31 --window 256 --duration-ms 5000 --store STORE
+live,bft,64,64,memory,Closed(1),64,128,5000,463,92.5,13.35,23.12,30.73,12902.00,3858250.39,6210.23,192.95,1083502.36,309164.32,28.60,314708,true,0,0,--engine bft --n 64 --window 1 --duration-ms 5000
+live,bft,64,64,memory,Closed(256),64,128,5000,46642,9328.5,29.86,56.01,74.77,173.74,146350.71,45.39,1.41,37321.77,3029.12,28.26,1292752,true,0,0,--engine bft --n 64 --window 256 --duration-ms 5000
+live,hotstuff,1000,1000,memory,Closed(1),64,128,5000,0,0.0,,,,,,,,,,4.11,728092,true,0,0,--engine hotstuff --n 1000 --window 1 --duration-ms 5000
+live,hotstuff,1000,1000,memory,Closed(256),64,128,5000,0,0.0,,,,,,,,,,5.15,765244,true,0,0,--engine hotstuff --n 1000 --window 256 --duration-ms 5000
+live,hotstuff,100,100,memory,Closed(1),64,128,5000,121,24.2,46.77,50.94,52.25,793.64,2401119.00,27468.63,0.00,0.00,966887.93,23.40,750552,true,0,0,--engine hotstuff --n 100 --window 1 --duration-ms 5000
+live,hotstuff,100,100,memory,Closed(256),64,128,5000,28510,5702.0,50.61,55.23,56.80,3.09,22760.53,107.06,0.00,0.00,3914.96,22.32,1405280,true,0,0,--engine hotstuff --n 100 --window 256 --duration-ms 5000
+live,hotstuff,16,16,memory,Closed(1),64,128,5000,1249,249.8,4.47,4.55,4.59,120.07,77506.92,812.34,0.00,0.00,27026.39,6.75,224176,true,0,0,--engine hotstuff --n 16 --window 1 --duration-ms 5000
+live,hotstuff,16,16,memory,Closed(256),64,128,5000,270784,54156.8,5.18,5.57,5.66,0.47,2334.61,3.17,0.00,0.00,117.56,6.37,1305156,true,0,0,--engine hotstuff --n 16 --window 256 --duration-ms 5000
+live,hotstuff,300,300,memory,Closed(1),64,128,5000,15,3.0,385.58,412.24,423.27,2465.00,21479183.40,247403.60,0.00,0.00,9052944.87,27.16,899800,true,0,0,--engine hotstuff --n 300 --window 1 --duration-ms 5000
+live,hotstuff,300,300,memory,Closed(256),64,128,5000,3839,767.8,395.77,421.97,429.44,9.27,119990.78,934.40,0.00,0.00,34480.97,26.48,1191932,true,0,0,--engine hotstuff --n 300 --window 256 --duration-ms 5000
+live,hotstuff,31,31,memory,Closed(1),64,128,5000,650,130.0,8.49,8.88,9.11,239.91,256822.75,2809.91,0.00,0.00,98088.98,12.75,434652,true,0,0,--engine hotstuff --n 31 --window 1 --duration-ms 5000
+live,hotstuff,31,31,memory,Closed(256),64,128,5000,139584,27916.8,10.14,10.59,10.95,0.94,5067.66,10.98,0.00,0.00,447.37,12.49,1437020,true,0,0,--engine hotstuff --n 31 --window 256 --duration-ms 5000
+live,hotstuff,64,64,memory,Closed(1),64,128,5000,259,51.8,21.80,23.81,24.74,503.84,1010046.85,11426.00,0.00,0.00,397128.35,20.57,660192,true,0,0,--engine hotstuff --n 64 --window 1 --duration-ms 5000
+live,hotstuff,64,64,memory,Closed(256),64,128,5000,58694,11738.8,24.47,26.75,27.87,1.97,12481.60,44.62,0.00,0.00,1643.46,19.29,1526372,true,0,0,--engine hotstuff --n 64 --window 256 --duration-ms 5000
+live,raft,16,16,memory,Closed(1),64,128,5000,383,76.6,13.20,18.31,19.61,11999.97,1459063.46,0.00,0.00,0.00,32798.98,2.51,9148,true,0,0,--engine raft --n 16 --window 1 --duration-ms 5000
+live,raft,16,16,memory,Closed(256),64,128,5000,1094,218.8,1073.51,1445.83,1478.87,477.36,4665479.54,0.00,0.00,0.00,30330.34,6.64,29392,true,0,0,--engine raft --n 16 --window 256 --duration-ms 5000
+live,raft,31,31,memory,Closed(1),64,128,5000,239,47.8,20.99,29.00,29.92,17490.17,2127335.33,0.00,0.00,0.00,54071.63,2.58,11700,true,0,0,--engine raft --n 31 --window 1 --duration-ms 5000
+live,raft,31,31,memory,Closed(256),64,128,5000,721,144.2,1631.65,2080.15,2145.20,663.68,6486459.32,0.00,0.00,0.00,31264.48,4.51,42924,true,0,0,--engine raft --n 31 --window 256 --duration-ms 5000
+live,raft,64,64,memory,Closed(1),64,128,5000,137,27.4,36.46,49.83,53.30,25583.08,3113054.98,0.00,0.00,0.00,90202.39,2.47,16008,true,0,0,--engine raft --n 64 --window 1 --duration-ms 5000
+live,raft,64,64,memory,Closed(256),64,128,5000,453,90.5,2239.30,3019.35,3141.24,995.36,9727473.74,0.00,0.00,0.00,39683.31,3.59,91476,true,0,0,--engine raft --n 64 --window 256 --duration-ms 5000

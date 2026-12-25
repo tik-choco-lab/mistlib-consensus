@@ -2,7 +2,7 @@
 
 use mistlib_consensus_bench::alloc::CountingAlloc;
 use mistlib_consensus_bench::client::Load;
-use mistlib_consensus_bench::engine::Kind;
+use mistlib_consensus_bench::engine::{Kind, Setup};
 use mistlib_consensus_bench::{live, sim, stats::Row};
 use std::collections::HashMap;
 
@@ -10,15 +10,21 @@ use std::collections::HashMap;
 static ALLOC: CountingAlloc = CountingAlloc;
 
 const HELP: &str = "\
-usage: mistlib-consensus-bench <sim|live|calibrate> [--name value]... [--spread] [--header]
+usage: mistlib-consensus-bench <sim|live|recover|calibrate> [--name value]... [--spread] [--header]
 
-common  --engine raft|hotstuff|bft-proto  --n 4  --window 256 | --rate 100
+common  --engine raft|hotstuff|bft|bft-proto  --n 4  --voters N  --window 256 | --rate 100
         --batch 64  --payload 128  --warmup-ms  --duration-ms  --timeout-ms
 sim     --seed 1  --delay-ms 25  --jitter-ms 10  --uplink-mbps 100 (0: unlimited)
         --retry-ms  --faulty K  --fault-ms 5000  --heal-ms 10000  --slow-ms 300
-        --fault none|crash-leader|crash|isolate|partition|equivocate|fork|bad-signature|slow|forge
+        --verify-us 25  --persist-us 0  --memo (faster, no CPU columns)
+        --fault none|crash-leader|crash|isolate|partition|restart|restart-all
+                |equivocate|fork|bad-signature|slow|forge
+live    --store EMPTY_DIR (bft only; synced files instead of memory)
+recover --heights 1000  --n 4  --store EMPTY_DIR
 Prints one CSV line. --header prints the column names first.
-hotstuff and bft-proto need the `hotstuff` Cargo feature.";
+--voters leaves the other nodes as learners (raft, bft). For bft --batch only
+limits how many commands a node takes at once, not the size of a block.
+hotstuff and bft-proto need the `hotstuff` Cargo feature, bft needs `bft`.";
 
 struct Args(HashMap<String, String>);
 
@@ -56,18 +62,24 @@ impl Args {
 fn run() -> Result<(), String> {
     let mut argv = std::env::args().skip(1);
     let mode = argv.next().unwrap_or_else(|| "help".into());
-    let mut args = Args::parse(argv)?;
+    let given: Vec<_> = argv.filter(|a| a != "--header").collect();
+    let header = std::env::args().any(|a| a == "--header");
+    let mut args = Args::parse(given.iter().cloned())?;
     if mode == "calibrate" {
         return calibrate();
+    }
+    if mode == "recover" {
+        return recover(args);
     }
     if mode != "sim" && mode != "live" {
         println!("{HELP}");
         return Ok(());
     }
-    let header = args.0.remove("header").is_some();
     let engine: String = args.take("engine")?.unwrap_or_else(|| "raft".into());
     let kind = Kind::parse(&engine).ok_or("unknown engine (or built without its feature)")?;
     let mut c = sim::Config::new(kind, args.take("n")?.unwrap_or(4));
+    args.set("voters", &mut c.voters)?;
+    c.faulty = kind.max_faults(c.voters);
     if let Some(window) = args.take("window")? {
         c.load = Load::Closed(window);
     }
@@ -90,28 +102,48 @@ fn run() -> Result<(), String> {
         args.set("fault-ms", &mut c.fault_ms)?;
         args.set("heal-ms", &mut c.heal_ms)?;
         args.set("slow-ms", &mut c.slow_ms)?;
+        for (name, ns) in [
+            ("verify-us", &mut c.costs.verify_ns),
+            ("persist-us", &mut c.costs.persist_ns),
+        ] {
+            if let Some(us) = args.take::<u64>(name)? {
+                *ns = us * 1000;
+            }
+        }
+        c.memo = args.0.remove("memo").is_some();
         c.spread = args.0.remove("spread").is_some();
         if let Some(name) = args.0.remove("fault") {
             c.fault = sim::Fault::parse(&name).ok_or("unknown fault")?;
         }
     }
+    let store = match mode.as_str() {
+        "live" => args.take("store")?,
+        _ => None,
+    };
     if let Some(name) = args.0.keys().next() {
         return Err(format!("unknown option --{name}"));
     }
-    let row: Row = if mode == "sim" {
+    let mut row: Row = if mode == "sim" {
         sim::run(&c)?
     } else {
         live::run(&live::Config {
-            kind,
-            n: c.n,
+            setup: Setup {
+                kind,
+                n: c.n,
+                voters: c.voters,
+                seed: 1,
+                timeout_ms: c.timeout_ms,
+                store,
+            },
             load: c.load,
             batch: c.batch,
             payload: c.payload,
             warmup_ms: c.warmup_ms,
             duration_ms: c.duration_ms,
-            timeout_ms: c.timeout_ms,
         })?
     };
+    // Enough to repeat the run.
+    row.push("args", given.join(" "));
     if header {
         println!("{}", row.header());
     }
@@ -141,7 +173,43 @@ fn calibrate() -> Result<(), String> {
     let verified = thread_cpu_ns();
     println!("sign_ns={}", (signed - start) / ROUNDS);
     println!("verify_ns={}", (verified - signed) / ROUNDS);
+    #[cfg(feature = "bft")]
+    {
+        use mistlib_consensus_core::bft::{ClusterId, ValidatorKey, Vote, VoteKind};
+        let (cluster, key) = (
+            ClusterId([1; 32]),
+            ValidatorKey::insecure_from_seed([7; 32]),
+        );
+        let cast = || Vote::sign_unchecked(&cluster, &key, VoteKind::Prevote, (0, 1, 0), None);
+        let vote = cast();
+        let start = thread_cpu_ns();
+        for _ in 0..ROUNDS {
+            std::hint::black_box(cast());
+        }
+        let signed = thread_cpu_ns();
+        for _ in 0..ROUNDS {
+            assert!(std::hint::black_box(&vote).verify(&cluster));
+        }
+        let verified = thread_cpu_ns();
+        println!("bft_cast_vote_ns={}", (signed - start) / ROUNDS);
+        println!("bft_verify_vote_ns={}", (verified - signed) / ROUNDS);
+    }
     Ok(())
+}
+
+#[cfg(feature = "bft")]
+fn recover(mut args: Args) -> Result<(), String> {
+    let heights = args.take("heights")?.unwrap_or(1000);
+    let n = args.take("n")?.unwrap_or(4);
+    let dir = args.take("store")?.ok_or("--store EMPTY_DIR is missing")?;
+    let (seconds, bytes) = mistlib_consensus_bench::bft_engine::measure_recovery(heights, n, dir)?;
+    println!("{heights},{n},{:.1},{bytes}", seconds * 1000.0);
+    Ok(())
+}
+
+#[cfg(not(feature = "bft"))]
+fn recover(_: Args) -> Result<(), String> {
+    Err("recover needs the `bft` feature".into())
 }
 
 #[cfg(not(feature = "hotstuff"))]

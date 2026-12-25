@@ -409,8 +409,9 @@ Raft も、任意の HotStuff エンジンも sans-IO です。クロックも�
 - [`docs/bft-selection.ja.md`](docs/bft-selection.ja.md)、
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — BFT 方式の比較と選定、
   `bft` エンジンの設計と、検査した範囲、未実装の項目
-- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft、HotStuff、評価用の試作 BFT（`bft` エンジンとは
-  別の実装）を 4〜1000 台（Raft は 64 台まで）で測った比較。障害時の結果と再現手順を含む
+- [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft、HotStuff、`bft` エンジンを 4〜1000 台で測った比較。
+  障害時の結果と再現手順を含む。Raft は 100 台まで。`bft` の 65 台以上は学習者を加えた構成で、全員が投票する
+  場合は評価用の試作で測った
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff の投票規則、3-chain コミット、
   安全性の議論、v1 の制限
 
@@ -421,10 +422,12 @@ Raft も、任意の HotStuff エンジンも sans-IO です。クロックも�
 
 - **往復時間より短い間隔で提案すると、Raft の送信が増えすぎる。** ネットワークの往復が終わる前に次の
   コマンドが来ると、追記メッセージが積み重なり、上り帯域を使い切ることがあります。4 ノード、片道 25〜35 ms では、
-  1 コマンドあたり、毎秒 15 件で 42 通、毎秒 20 件で 1,214 通でした。直るまでは、編集をまとめ、提案の間隔を
+  1 コマンドあたり、毎秒 15 件で 42 通、毎秒 20 件で 1,207 通でした。直るまでは、編集をまとめ、提案の間隔を
   往復時間より十分長く空けてください。
 - **HotStuff は許容数以内の障害でも確定が止まりうる。** リーダーの輪番で、動作中のバリデータが 4 つ続く必要が
   あります。4 バリデータ構成では 1 つの停止で止まります。確定済みの内容は食い違いません。
+- **`bft` エンジンは、止まった提案者の順番ごとに待つ。** 既定の timeout と片道 25〜35 ms の網では、確定が約 3.2 秒
+  途切れます。止まった提案者が輪番で隣り合うと待ち時間は足し合わさり、16 台中 5 台の停止では約 30 秒でした。
 - **Raft と HotStuff の同梱ストアはメモリ上のみ。** `MemoryStorage` / `MemoryBlockStore` は再起動を越えて残り
   ません。HotStuff ではこれは不便というだけでなく**安全性に直結**します。`last_voted_view` や
   `locked_qc` を忘れたレプリカは、再起動後に二重投票させられうるからです。本番では

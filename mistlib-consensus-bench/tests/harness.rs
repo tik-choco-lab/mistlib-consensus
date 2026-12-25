@@ -1,7 +1,7 @@
 //! Checks that the harness itself reports what it should, on small clusters.
 
 use mistlib_consensus_bench::client::Load;
-use mistlib_consensus_bench::engine::Kind;
+use mistlib_consensus_bench::engine::{Kind, Setup};
 use mistlib_consensus_bench::live;
 use mistlib_consensus_bench::sim::{run, Config, Fault};
 
@@ -60,18 +60,140 @@ fn raft_append_exchanges_pile_up_when_commands_outpace_the_round_trip() {
 #[test]
 fn live_run_commits_in_one_order() {
     let row = live::run(&live::Config {
-        kind: Kind::Raft,
-        n: 4,
+        setup: Setup {
+            kind: Kind::Raft,
+            n: 4,
+            voters: 4,
+            seed: 1,
+            timeout_ms: None,
+            store: None,
+        },
         load: Load::Closed(4),
         batch: 4,
         payload: 32,
         warmup_ms: 800,
         duration_ms: 700,
-        timeout_ms: None,
     })
     .unwrap();
     assert_eq!(row.get("agree"), "true");
     assert_ne!(row.get("commands"), "0");
+}
+
+#[test]
+fn raft_restarts_from_its_log_and_catches_up() {
+    for fault in [Fault::Restart, Fault::RestartAll] {
+        let row = run(&Config {
+            fault,
+            ..config(Kind::Raft, 4)
+        })
+        .unwrap();
+        assert_eq!(row.get("violations"), "0", "{fault:?}");
+        assert_eq!(row.get("progressing_nodes"), "4/4", "{fault:?}");
+        assert_ne!(row.get("recovery_ms"), "", "{fault:?}");
+    }
+}
+
+#[test]
+fn raft_runs_repeat_exactly() {
+    let columns = || {
+        let row = run(&config(Kind::Raft, 7)).unwrap();
+        ["p50_ms", "messages", "bytes"].map(|c| row.get(c).to_owned())
+    };
+    assert_eq!(columns(), columns());
+}
+
+/// The `bft` engine of the core crate.
+#[cfg(feature = "bft")]
+mod product {
+    use super::*;
+
+    fn run(config: &Config) -> mistlib_consensus_bench::stats::Row {
+        super::run(config).unwrap()
+    }
+
+    #[test]
+    fn same_seed_gives_the_same_simulated_result() {
+        let (a, b) = (run(&config(Kind::Bft, 4)), run(&config(Kind::Bft, 4)));
+        for column in ["commands", "p99_ms", "messages", "bytes", "verified"] {
+            assert_eq!(a.get(column), b.get(column), "{column}");
+        }
+        assert_ne!(a.get("verified"), "0");
+        assert_ne!(a.get("persists"), "0");
+        assert_eq!(a.get("progressing_nodes"), "4/4");
+    }
+
+    #[test]
+    fn tolerated_faults_keep_agreement_and_progress() {
+        for fault in [
+            Fault::Crash,
+            Fault::Isolate,
+            Fault::Partition,
+            Fault::Restart,
+            Fault::RestartAll,
+            Fault::Equivocate,
+            Fault::BadSignature,
+            Fault::Slow,
+        ] {
+            let row = run(&Config {
+                fault,
+                duration_ms: 24_000,
+                ..config(Kind::Bft, 7)
+            });
+            assert_eq!(row.get("violations"), "0", "{fault:?}");
+            assert_eq!(row.get("halted"), "0", "{fault:?}");
+            if fault == Fault::Equivocate {
+                // The second copies did propose blocks of their own.
+                assert_ne!(row.get("evil_proposals"), "0");
+            }
+            let (moving, correct) = row.get("progressing_nodes").split_once('/').unwrap();
+            assert_eq!(moving, correct, "{fault:?}");
+        }
+    }
+
+    #[test]
+    fn more_than_f_byzantine_nodes_can_split_the_log() {
+        let row = run(&Config {
+            fault: Fault::Fork,
+            faulty: 3,
+            ..config(Kind::Bft, 7)
+        });
+        assert_ne!(row.get("violations"), "0");
+    }
+
+    #[test]
+    fn learners_follow_without_voting() {
+        let few = run(&config(Kind::Bft, 4));
+        let many = run(&Config {
+            voters: 4,
+            ..config(Kind::Bft, 20)
+        });
+        assert_eq!(many.get("progressing_nodes"), "20/20");
+        assert_eq!(few.get("signed"), many.get("signed"));
+    }
+
+    #[test]
+    fn live_run_with_synced_files_commits_in_one_order() {
+        let dir = std::env::temp_dir().join(format!("bench-harness-{}", std::process::id()));
+        let row = live::run(&live::Config {
+            setup: Setup {
+                kind: Kind::Bft,
+                n: 4,
+                voters: 4,
+                seed: 1,
+                timeout_ms: None,
+                store: Some(dir.clone()),
+            },
+            load: Load::Closed(1),
+            batch: 4,
+            payload: 32,
+            warmup_ms: 300,
+            duration_ms: 700,
+        });
+        std::fs::remove_dir_all(dir).unwrap();
+        let row = row.unwrap();
+        assert_eq!(row.get("agree"), "true");
+        assert_ne!(row.get("commands"), "0");
+    }
 }
 
 #[cfg(feature = "hotstuff")]

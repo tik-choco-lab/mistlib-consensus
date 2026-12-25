@@ -2,7 +2,8 @@
 //! machines and encode messages with bincode, as the transports do.
 
 use mistlib_consensus_core::{
-    Event, LogEntry, MemoryStorage, NodeId, Output, RaftConfig, RaftMessage, RaftState, Role,
+    Event, LogEntry, MemoryStorage, NodeId, Output, RaftConfig, RaftMembership, RaftMessage,
+    RaftState, Role,
 };
 use std::sync::Arc;
 
@@ -26,6 +27,22 @@ pub enum Act {
     Commit(Vec<(u64, Vec<u8>)>),
     /// The node is about to propose; answer with [`Engine::propose`].
     WantCommands,
+    /// The engine stored this many bytes that later acts depend on.
+    Persisted { bytes: usize },
+    /// Something worth counting happened, such as proof of a double vote.
+    Count(&'static str),
+}
+
+/// How a node behaves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Conduct {
+    Correct,
+    /// Signs with invalid signatures.
+    BadSignature,
+    /// One of two copies with the same key.
+    Twin,
+    /// The other copy, which has to propose something else.
+    SecondTwin,
 }
 
 pub trait Engine: Send {
@@ -43,6 +60,11 @@ pub trait Engine: Send {
     /// that do not authenticate the content.
     fn forge(&self, _command: Vec<u8>) -> Option<Vec<u8>> {
         None
+    }
+    /// Loses everything but the durable state, like a process that is killed
+    /// and started again. Returns the sequence it resumes after.
+    fn restart(&mut self) -> Result<u64, &'static str> {
+        Err("this engine has no durable state")
     }
 }
 
@@ -87,20 +109,36 @@ pub struct RaftEngine {
     config: RaftConfig,
     rng: Rng,
     reset_since_armed: bool,
+    shape: (usize, usize),
 }
 
 impl RaftEngine {
-    /// Voters are limited to 64 by the core.
+    /// Voters are limited to 64 by the core, and so are learners.
     pub const MAX_VOTERS: usize = 64;
 
-    pub fn new(me: usize, n: usize, seed: u64) -> Self {
-        let peers = (0..n).filter(|&i| i != me).map(node_id).collect();
+    /// The first `voters` of `n` nodes vote, the others are learners.
+    pub fn new(me: usize, n: usize, voters: usize, seed: u64) -> Self {
         Self {
-            state: RaftState::new(node_id(me), peers, MemoryStorage::new()),
+            state: Self::load(me, n, voters, MemoryStorage::new()),
             config: RaftConfig::default(),
             rng: Rng(seed ^ (me as u64) << 32),
             reset_since_armed: false,
+            shape: (n, voters),
         }
+    }
+
+    fn load(
+        me: usize,
+        n: usize,
+        voters: usize,
+        storage: MemoryStorage,
+    ) -> RaftState<MemoryStorage> {
+        let genesis = RaftMembership {
+            voters: (0..voters).map(node_id).collect(),
+            joint_voters: None,
+            learners: (voters..n).map(node_id).collect(),
+        };
+        RaftState::with_membership(node_id(me), genesis, storage).expect("valid membership")
     }
 
     fn arm_election(&mut self) -> Act {
@@ -146,7 +184,20 @@ impl RaftEngine {
 
     fn step(&mut self, event: Event) -> Vec<Act> {
         let mut acts = Vec::new();
-        let outputs = self.state.step(event);
+        let mut outputs = self.state.step(event);
+        // The core sends in the random order of a hash set. A fixed order
+        // makes runs repeatable and changes nothing for the receivers.
+        for sends in outputs.chunk_by_mut(|a, b| {
+            matches!(
+                (a, b),
+                (Output::SendMessage { .. }, Output::SendMessage { .. })
+            )
+        }) {
+            sends.sort_by_key(|o| match o {
+                Output::SendMessage { to, .. } => index(to),
+                _ => 0,
+            });
+        }
         self.convert(outputs, &mut acts);
         acts
     }
@@ -197,6 +248,16 @@ impl Engine for RaftEngine {
         self.state.role == Role::Leader
     }
 
+    /// The log, term and vote survive; the commit index does not, so the
+    /// whole log is applied again.
+    fn restart(&mut self) -> Result<u64, &'static str> {
+        let me = index(&self.state.id);
+        let storage = std::mem::take(&mut self.state.storage);
+        self.state = Self::load(me, self.shape.0, self.shape.1, storage);
+        self.reset_since_armed = false;
+        Ok(0)
+    }
+
     fn forge(&self, command: Vec<u8>) -> Option<Vec<u8>> {
         use mistlib_consensus_core::RaftStorage;
         let prev = self.state.commit_index;
@@ -224,30 +285,104 @@ pub use bft::{HotStuffEngine, ProtoEngine};
 mod bft {
     use super::*;
     use crate::bft_proto::{Effect, Input, ProtoConfig, ProtoState, Timer};
-    use crate::crypto::CountingCrypto;
-    use mistlib_consensus_core::hotstuff::message::HotStuffMessage;
+    use crate::crypto::{CountingCrypto, Registry};
+    use mistlib_consensus_core::hotstuff::message::{
+        Block, BlockHash, HotStuffMessage, QuorumCert, ViewNumber,
+    };
     use mistlib_consensus_core::hotstuff::state::{Event, HotStuffState, Output, PacemakerConfig};
-    use mistlib_consensus_core::hotstuff::storage::MemoryBlockStore;
+    use mistlib_consensus_core::hotstuff::storage::{BlockStore, MemoryBlockStore};
+    use std::sync::Mutex;
+
+    type Slot = Arc<Mutex<Option<MemoryBlockStore>>>;
+
+    /// Hands its content back when the engine that owns it is dropped, as the
+    /// engine does not give its store away.
+    struct Returned {
+        store: MemoryBlockStore,
+        slot: Slot,
+    }
+
+    impl Drop for Returned {
+        fn drop(&mut self) {
+            *self.slot.lock().unwrap() = Some(std::mem::take(&mut self.store));
+        }
+    }
+
+    impl BlockStore for Returned {
+        fn put_block(&mut self, block: Block) {
+            self.store.put_block(block);
+        }
+        fn get_block(&self, hash: &BlockHash) -> Option<&Block> {
+            self.store.get_block(hash)
+        }
+        fn last_voted_view(&self) -> ViewNumber {
+            self.store.last_voted_view()
+        }
+        fn set_last_voted_view(&mut self, view: ViewNumber) {
+            self.store.set_last_voted_view(view);
+        }
+        fn locked_qc(&self) -> QuorumCert {
+            self.store.locked_qc()
+        }
+        fn set_locked_qc(&mut self, qc: QuorumCert) {
+            self.store.set_locked_qc(qc);
+        }
+        fn high_qc(&self) -> QuorumCert {
+            self.store.high_qc()
+        }
+        fn set_high_qc(&mut self, qc: QuorumCert) {
+            self.store.set_high_qc(qc);
+        }
+    }
 
     pub struct HotStuffEngine {
-        state: HotStuffState<MemoryBlockStore, CountingCrypto>,
+        state: HotStuffState<Returned, CountingCrypto>,
+        slot: Slot,
+        me: usize,
+        n: usize,
+        registry: Registry,
+        corrupt: bool,
+        timeout_ms: Option<u64>,
     }
 
     impl HotStuffEngine {
-        pub fn new(me: usize, n: usize, crypto: CountingCrypto, timeout_ms: Option<u64>) -> Self {
+        pub fn new(
+            me: usize,
+            n: usize,
+            registry: Registry,
+            corrupt: bool,
+            timeout_ms: Option<u64>,
+        ) -> Self {
+            let slot = Slot::default();
+            let store = Returned {
+                store: MemoryBlockStore::new(),
+                slot: slot.clone(),
+            };
+            let crypto = CountingCrypto::new(me, registry.clone(), corrupt);
+            Self {
+                state: Self::load(me, n, store, crypto, timeout_ms),
+                slot,
+                me,
+                n,
+                registry,
+                corrupt,
+                timeout_ms,
+            }
+        }
+
+        fn load(
+            me: usize,
+            n: usize,
+            store: Returned,
+            crypto: CountingCrypto,
+            timeout_ms: Option<u64>,
+        ) -> HotStuffState<Returned, CountingCrypto> {
             let mut config = PacemakerConfig::default();
             if let Some(ms) = timeout_ms {
                 config.base_timeout_ms = ms;
             }
-            Self {
-                state: HotStuffState::new(
-                    node_id(me),
-                    (0..n).map(node_id).collect(),
-                    MemoryBlockStore::new(),
-                    crypto,
-                    config,
-                ),
-            }
+            let validators = (0..n).map(node_id).collect();
+            HotStuffState::new(node_id(me), validators, store, crypto, config)
         }
 
         fn convert(outputs: Vec<Output>) -> Vec<Act> {
@@ -335,6 +470,27 @@ mod bft {
 
         fn is_leader(&self) -> bool {
             self.state.is_leader()
+        }
+
+        /// Blocks, votes and certificates survive. The committed height is not
+        /// part of the store, so the chain is executed again.
+        fn restart(&mut self) -> Result<u64, &'static str> {
+            let blank = Self::new(
+                self.me,
+                self.n,
+                self.registry.clone(),
+                self.corrupt,
+                self.timeout_ms,
+            );
+            let slot = std::mem::replace(self, blank).slot;
+            let store = slot.lock().unwrap().take().expect("returned store");
+            let store = Returned {
+                store,
+                slot: self.slot.clone(),
+            };
+            let crypto = CountingCrypto::new(self.me, self.registry.clone(), self.corrupt);
+            self.state = Self::load(self.me, self.n, store, crypto, self.timeout_ms);
+            Ok(0)
         }
     }
 
@@ -460,8 +616,12 @@ pub enum Kind {
     Raft,
     #[cfg(feature = "hotstuff")]
     HotStuff,
+    /// The evaluation-only prototype, which has no limit on voters.
     #[cfg(feature = "hotstuff")]
     Proto,
+    /// The `bft` engine of the core crate.
+    #[cfg(feature = "bft")]
+    Bft,
 }
 
 impl Kind {
@@ -472,6 +632,8 @@ impl Kind {
             "hotstuff" => Some(Self::HotStuff),
             #[cfg(feature = "hotstuff")]
             "bft-proto" => Some(Self::Proto),
+            #[cfg(feature = "bft")]
+            "bft" => Some(Self::Bft),
             _ => None,
         }
     }
@@ -483,6 +645,18 @@ impl Kind {
             Self::HotStuff => "hotstuff",
             #[cfg(feature = "hotstuff")]
             Self::Proto => "bft-proto",
+            #[cfg(feature = "bft")]
+            Self::Bft => "bft",
+        }
+    }
+
+    /// Modelled cost of one verification, close to what `calibrate` prints.
+    /// The `bft` engine checks more strictly and decodes the key every time.
+    pub fn verify_ns(self) -> u64 {
+        match self {
+            #[cfg(feature = "bft")]
+            Self::Bft => 30_000,
+            _ => 25_000,
         }
     }
 
@@ -490,63 +664,121 @@ impl Kind {
     pub fn max_faults(self, n: usize) -> usize {
         match self {
             Self::Raft => (n - 1) / 2,
-            #[cfg(feature = "hotstuff")]
+            #[cfg(any(feature = "hotstuff", feature = "bft"))]
             _ => (n - 1) / 3,
         }
     }
 }
 
+/// What the engines of one cluster have in common.
+#[derive(Clone, Debug)]
+pub struct Setup {
+    pub kind: Kind,
+    pub n: usize,
+    /// Nodes that vote; the rest only follow. HotStuff needs all to vote.
+    pub voters: usize,
+    pub seed: u64,
+    pub timeout_ms: Option<u64>,
+    /// Where the `bft` engine keeps its files. In memory without it.
+    pub store: Option<std::path::PathBuf>,
+}
+
 /// Builds engines of one cluster.
 pub struct Factory {
-    kind: Kind,
-    n: usize,
-    seed: u64,
-    #[cfg_attr(not(feature = "hotstuff"), allow(dead_code))]
-    timeout_ms: Option<u64>,
+    setup: Setup,
     #[cfg(feature = "hotstuff")]
     registry: crate::crypto::Registry,
+    #[cfg(feature = "bft")]
+    cluster: Option<crate::bft_engine::Cluster>,
 }
 
 impl Factory {
-    pub fn new(kind: Kind, n: usize, seed: u64, timeout_ms: Option<u64>) -> Result<Self, String> {
-        if n == 0 || n > 9999 {
-            return Err("node count must be 1..=9999".into());
+    pub fn new(setup: Setup) -> Result<Self, String> {
+        let Setup {
+            kind, n, voters, ..
+        } = setup;
+        if n == 0 || n > 9999 || voters == 0 || voters > n {
+            return Err("node count must be 1..=9999, with 1..=n voters".into());
         }
-        if kind == Kind::Raft && n > RaftEngine::MAX_VOTERS {
-            return Err(format!(
-                "raft supports at most {} voters",
-                RaftEngine::MAX_VOTERS
-            ));
+        let learners = n - voters;
+        match kind {
+            Kind::Raft => {
+                const MAX: usize = RaftEngine::MAX_VOTERS;
+                if voters > MAX || learners > MAX {
+                    return Err(format!(
+                        "raft supports at most {MAX} voters and {MAX} learners"
+                    ));
+                }
+            }
+            #[cfg(feature = "hotstuff")]
+            Kind::HotStuff | Kind::Proto if learners > 0 => {
+                return Err(format!("{} has no learners", kind.name()));
+            }
+            #[cfg(any(feature = "hotstuff", feature = "bft"))]
+            _ => {}
+        }
+        #[cfg(feature = "bft")]
+        let stored = kind == Kind::Bft;
+        #[cfg(not(feature = "bft"))]
+        let stored = false;
+        if setup.store.is_some() && !stored {
+            return Err("only the bft engine has a file store".into());
         }
         Ok(Self {
-            kind,
-            n,
-            seed,
-            timeout_ms,
             #[cfg(feature = "hotstuff")]
             registry: crate::crypto::registry(&(0..n).map(node_id).collect::<Vec<_>>()),
+            #[cfg(feature = "bft")]
+            cluster: match kind {
+                Kind::Bft => Some(crate::bft_engine::Cluster::new(n, voters)?),
+                _ => None,
+            },
+            setup,
         })
     }
 
-    pub fn build(&self, me: usize, corrupt: bool) -> Box<dyn Engine> {
-        #[cfg(not(feature = "hotstuff"))]
-        let _ = corrupt;
+    #[cfg_attr(
+        not(any(feature = "hotstuff", feature = "bft")),
+        allow(unused_variables)
+    )]
+    pub fn build(&self, me: usize, conduct: Conduct) -> Box<dyn Engine> {
+        let s = &self.setup;
         #[cfg(feature = "hotstuff")]
-        let crypto = || crate::crypto::CountingCrypto::new(me, self.registry.clone(), corrupt);
-        match self.kind {
-            Kind::Raft => Box::new(RaftEngine::new(me, self.n, self.seed)),
+        let corrupt = conduct == Conduct::BadSignature;
+        match s.kind {
+            Kind::Raft => Box::new(RaftEngine::new(me, s.n, s.voters, s.seed)),
             #[cfg(feature = "hotstuff")]
-            Kind::HotStuff => Box::new(HotStuffEngine::new(me, self.n, crypto(), self.timeout_ms)),
+            Kind::HotStuff => Box::new(HotStuffEngine::new(
+                me,
+                s.n,
+                self.registry.clone(),
+                corrupt,
+                s.timeout_ms,
+            )),
             #[cfg(feature = "hotstuff")]
-            Kind::Proto => Box::new(ProtoEngine::new(me, self.n, crypto(), self.timeout_ms)),
+            Kind::Proto => {
+                let crypto = crate::crypto::CountingCrypto::new(me, self.registry.clone(), corrupt);
+                Box::new(ProtoEngine::new(me, s.n, crypto, s.timeout_ms))
+            }
+            #[cfg(feature = "bft")]
+            Kind::Bft => Box::new(crate::bft_engine::BftEngine::new(
+                me,
+                self.cluster.as_ref().expect("built for this engine"),
+                s.timeout_ms,
+                conduct,
+                s.store.clone(),
+            )),
         }
     }
 }
 
 /// `(signed, verified)` on this thread; zero without the BFT engines.
 pub fn crypto_ops() -> (u64, u64) {
-    #[cfg(feature = "hotstuff")]
-    return crate::crypto::ops();
-    #[cfg(not(feature = "hotstuff"))]
-    (0, 0)
+    let ops = [
+        #[cfg(feature = "hotstuff")]
+        crate::crypto::ops(),
+        #[cfg(feature = "bft")]
+        mistlib_consensus_core::bft::crypto::op_count::get(),
+        (0, 0),
+    ];
+    ops.iter().fold((0, 0), |sum, o| (sum.0 + o.0, sum.1 + o.1))
 }
