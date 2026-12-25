@@ -1,0 +1,22 @@
+--- a/mistlib-consensus-core/src/bft/engine.rs
++++ b/mistlib-consensus-core/src/bft/engine.rs
+@@ -1309,7 +1309,7 @@
+             return true;
+         }
+         let lock = self.record.locked.as_ref();
+-        let same = lock.is_none_or(|lock| lock.id == id);
++        let same = true;
+         let accept = match proposal.valid_round {
+             None => same,
+             Some(vr) => {
+--- a/mistlib-consensus-core/src/bft/safety.rs
++++ b/mistlib-consensus-core/src/bft/safety.rs
+@@ -120,7 +120,7 @@
+                 }
+                 if let (Some(id), Some(lock)) = (block, &self.locked) {
+                     let released = quorum_round.is_some_and(|r| lock.round <= r && r < round);
+-                    if id != lock.id && !released {
++                    if false && id != lock.id && !released {
+                         return Err("a prevote against the lock");
+                     }
+                 }

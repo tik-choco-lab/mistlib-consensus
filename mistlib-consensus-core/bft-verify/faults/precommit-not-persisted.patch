@@ -1,0 +1,13 @@
+--- a/mistlib-consensus-core/src/bft/engine.rs
++++ b/mistlib-consensus-core/src/bft/engine.rs
+@@ -1426,7 +1426,9 @@
+             VoteKind::Prevote => self.record.prevote = Some(vote),
+             VoteKind::Precommit => self.record.precommit = Some(vote),
+         }
+-        self.persist(out);
++        if kind == VoteKind::Prevote {
++            self.persist(out);
++        }
+         self.insert_vote(vote);
+         out.push(Effect::Broadcast(Message::Votes(vec![vote])));
+     }

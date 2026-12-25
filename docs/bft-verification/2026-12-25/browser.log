@@ -1,0 +1,127 @@
+date:   2026-12-25T09:59:37Z
+commit: 1a16378811b1091ded548e8280c56b2f1cf28168
+changed sources: 0
+rustc:  rustc 1.94.0 (4a4ef493e 2026-03-02)
+
+$ wasm-pack test --headless --firefox mistlib-consensus-wasm --features bft --test bft_browser
+[INFO]: 🎯  Checking for the Wasm target...
+   Compiling unicode-ident v1.0.24
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.46
+   Compiling wasm-bindgen-shared v0.2.126
+   Compiling rustversion v1.0.22
+   Compiling bumpalo v3.20.3
+   Compiling once_cell v1.21.4
+   Compiling pin-project-lite v0.2.17
+   Compiling futures-core v0.3.32
+   Compiling cfg-if v1.0.4
+   Compiling slab v0.4.12
+   Compiling futures-task v0.3.32
+   Compiling zeroize v1.9.0
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling const-oid v0.9.6
+   Compiling serde_core v1.0.228
+   Compiling serde v1.0.228
+   Compiling zerocopy v0.8.52
+   Compiling semver v1.0.28
+   Compiling zmij v1.0.21
+   Compiling base16ct v0.2.0
+   Compiling serde_json v1.0.150
+   Compiling opaque-debug v0.3.1
+   Compiling itoa v1.0.18
+   Compiling anyhow v1.0.103
+   Compiling memchr v2.8.2
+   Compiling thiserror v2.0.18
+   Compiling half v1.8.3
+   Compiling autocfg v1.5.2
+   Compiling libm v0.2.16
+   Compiling unsigned-varint v0.8.0
+   Compiling futures-channel v0.3.32
+   Compiling oorandom v11.1.5
+   Compiling nu-ansi-term v0.50.3
+   Compiling wasm-bindgen-test-shared v0.2.126
+   Compiling tracing-core v0.1.36
+   Compiling cast v0.3.0
+   Compiling der v0.7.10
+   Compiling rustc_version v0.4.1
+   Compiling num-traits v0.2.19
+   Compiling curve25519-dalek v4.1.3
+   Compiling generic-array v0.14.7
+   Compiling spki v0.7.3
+   Compiling syn v2.0.118
+   Compiling wasm-bindgen v0.2.126
+   Compiling pkcs8 v0.10.2
+   Compiling block-buffer v0.10.4
+   Compiling inout v0.1.4
+   Compiling sec1 v0.7.3
+   Compiling ppv-lite86 v0.2.21
+   Compiling wasm-bindgen-macro-support v0.2.126
+   Compiling futures-macro v0.3.32
+   Compiling serde_derive v1.0.228
+   Compiling thiserror-impl v2.0.18
+   Compiling tracing-attributes v0.1.31
+   Compiling async-trait v0.1.89
+   Compiling tokio-macros v2.7.0
+   Compiling wasm-bindgen-test-macro v0.3.76
+   Compiling tokio v1.52.3
+   Compiling futures-util v0.3.32
+   Compiling tracing v0.1.44
+   Compiling wasm-bindgen-macro v0.2.126
+   Compiling bincode v1.3.3
+   Compiling serde_cbor v0.11.2
+   Compiling bytes v1.12.0
+   Compiling js-sys v0.3.103
+   Compiling console_error_panic_hook v0.1.7
+   Compiling getrandom v0.2.17
+   Compiling web-time v1.1.0
+   Compiling wasm-bindgen-futures v0.4.76
+   Compiling gloo-timers v0.3.0
+   Compiling wasm-bindgen-test v0.3.76
+   Compiling rand_core v0.6.4
+   Compiling crypto-common v0.1.7
+   Compiling ff v0.13.1
+   Compiling crypto-bigint v0.5.5
+   Compiling rand_chacha v0.3.1
+   Compiling digest v0.10.7
+   Compiling universal-hash v0.5.1
+   Compiling cipher v0.4.4
+   Compiling aead v0.5.2
+   Compiling group v0.13.0
+   Compiling polyval v0.6.2
+   Compiling rand v0.8.6
+   Compiling ctr v0.9.2
+   Compiling aes v0.8.4
+   Compiling hmac v0.12.1
+   Compiling signature v2.2.0
+   Compiling sha2 v0.10.9
+   Compiling ghash v0.5.1
+   Compiling ed25519 v2.2.3
+   Compiling hkdf v0.12.4
+   Compiling rfc6979 v0.4.0
+   Compiling aes-gcm v0.10.3
+   Compiling ed25519-dalek v2.2.0
+   Compiling elliptic-curve v0.13.8
+   Compiling ecdsa v0.16.9
+   Compiling k256 v0.13.4
+   Compiling mistlib-core v0.7.1 (https://github.com/tik-choco-lab/mistlib.git?tag=v0.7.1#ec586ec8)
+   Compiling mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+   Compiling mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 23.99s
+[INFO]: ⬇️  Installing wasm-bindgen...
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/bft_browser.rs (./target/verify-wasm/wasm32-unknown-unknown/debug/deps/bft_browser-aa03b492835e3529.wasm)
+Running headless tests in Firefox on `http://127.0.0.1:37757/`
+Try find `webdriver.json` for configure browser's capabilities:
+Not found
+Loading Wasm module...
+
+running 2 tests
+test indexeddb_atomic_persistent_and_exclusive ... ok
+test four_nodes_commit_replay_and_continue_after_restart ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 filtered out; finished in 0.08s
+
+[WARN]: ⚠️   There's a newer version of wasm-pack available, the new version is: 0.15.2, you are using: 0.15.1. To update, navigate to: https://wasm-bindgen.github.io/wasm-pack/installer/
+[exit 0, 32 s]

@@ -1,0 +1,152 @@
+date:   2026-12-25T09:58:55Z
+commit: 1a16378811b1091ded548e8280c56b2f1cf28168
+changed sources: 0
+rustc:  rustc 1.94.0 (4a4ef493e 2026-03-02)
+
+$ cargo test --release --locked -p mistlib-consensus-core --features bft --lib --no-run
+   Compiling libc v0.2.192
+   Compiling cfg-if v1.0.4
+   Compiling zeroize v1.9.0
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.46
+   Compiling subtle v2.6.1
+   Compiling const-oid v0.9.6
+   Compiling cpufeatures v0.2.17
+   Compiling serde_core v1.0.228
+   Compiling serde v1.0.228
+   Compiling pin-project-lite v0.2.17
+   Compiling zerocopy v0.8.52
+   Compiling base16ct v0.2.0
+   Compiling futures-core v0.3.32
+   Compiling rand_core v0.10.1
+   Compiling futures-sink v0.3.32
+   Compiling parking_lot_core v0.9.12
+   Compiling semver v1.0.28
+   Compiling memchr v2.8.2
+   Compiling scopeguard v1.2.0
+   Compiling once_cell v1.21.4
+   Compiling futures-task v0.3.32
+   Compiling futures-io v0.3.32
+   Compiling cpufeatures v0.3.2
+   Compiling smallvec v1.15.2
+   Compiling zmij v1.0.21
+   Compiling slab v0.4.12
+   Compiling opaque-debug v0.3.1
+   Compiling getrandom v0.4.4
+   Compiling autocfg v1.5.2
+   Compiling lock_api v0.4.14
+   Compiling thiserror v2.0.18
+   Compiling anyhow v1.0.103
+   Compiling futures-channel v0.3.32
+   Compiling serde_json v1.0.150
+   Compiling half v1.8.3
+   Compiling itoa v1.0.18
+   Compiling bitflags v2.13.0
+   Compiling unsigned-varint v0.8.0
+   Compiling der v0.7.10
+   Compiling rustc_version v0.4.1
+   Compiling generic-array v0.14.7
+   Compiling tracing-core v0.1.36
+   Compiling rand_xorshift v0.5.0
+   Compiling web-time v1.1.0
+   Compiling regex-syntax v0.8.12
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling num-traits v0.2.19
+   Compiling chacha20 v0.10.2
+   Compiling curve25519-dalek v4.1.3
+   Compiling syn v2.0.118
+   Compiling spki v0.7.3
+   Compiling pkcs8 v0.10.2
+   Compiling block-buffer v0.10.4
+   Compiling inout v0.1.4
+   Compiling sec1 v0.7.3
+   Compiling getrandom v0.2.17
+   Compiling errno v0.3.14
+   Compiling mio v1.2.1
+   Compiling socket2 v0.6.4
+   Compiling signal-hook-registry v1.4.8
+   Compiling parking_lot v0.12.5
+   Compiling rand v0.10.5
+   Compiling rand_core v0.6.4
+   Compiling crypto-common v0.1.7
+   Compiling ff v0.13.1
+   Compiling crypto-bigint v0.5.5
+   Compiling digest v0.10.7
+   Compiling universal-hash v0.5.1
+   Compiling cipher v0.4.4
+   Compiling aead v0.5.2
+   Compiling group v0.13.0
+   Compiling polyval v0.6.2
+   Compiling aes v0.8.4
+   Compiling ctr v0.9.2
+   Compiling ghash v0.5.1
+   Compiling hmac v0.12.1
+   Compiling signature v2.2.0
+   Compiling sha2 v0.10.9
+   Compiling ed25519 v2.2.3
+   Compiling proptest v1.12.0
+   Compiling hkdf v0.12.4
+   Compiling rfc6979 v0.4.0
+   Compiling aes-gcm v0.10.3
+   Compiling elliptic-curve v0.13.8
+   Compiling ecdsa v0.16.9
+   Compiling k256 v0.13.4
+   Compiling ppv-lite86 v0.2.21
+   Compiling serde_derive v1.0.228
+   Compiling futures-macro v0.3.32
+   Compiling tokio-macros v2.7.0
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror-impl v2.0.18
+   Compiling async-trait v0.1.89
+   Compiling rand_chacha v0.3.1
+   Compiling rand v0.8.6
+   Compiling futures-util v0.3.32
+   Compiling tracing v0.1.44
+   Compiling ed25519-dalek v2.2.0
+   Compiling bytes v1.12.0
+   Compiling bincode v1.3.3
+   Compiling serde_cbor v0.11.2
+   Compiling tokio v1.52.3
+   Compiling futures-executor v0.3.32
+   Compiling futures v0.3.32
+   Compiling mistlib-core v0.7.1 (https://github.com/tik-choco-lab/mistlib.git?tag=v0.7.1#ec586ec8)
+   Compiling mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+    Finished `release` profile [optimized] target(s) in 17.10s
+  Executable unittests src/lib.rs (target/verify-lint/release/deps/mistlib_consensus_core-54d12aa52684546d)
+[exit 0, 18 s]
+
+$ ulimit -v 12000000
+[exit 0, 0 s]
+
+$ cargo test --release --locked -p mistlib-consensus-core --features bft --lib model_tests::deep -- --ignored --nocapture --test-threads 1
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running unittests src/lib.rs (target/verify-lint/release/deps/mistlib_consensus_core-54d12aa52684546d)
+
+running 3 tests
+test bft::engine::model_tests::deep_three_rounds_with_crashes ... depth 1: 39 new states
+depth 2: 808 new states
+depth 3: 12120 new states
+depth 4: 139216 new states
+ok
+test bft::engine::model_tests::deep_two_rounds ... depth 1: 20 new states
+depth 2: 199 new states
+depth 3: 1437 new states
+depth 4: 7510 new states
+depth 5: 26345 new states
+depth 6: 62620 new states
+depth 7: 102380 new states
+ok
+test bft::engine::model_tests::deep_two_rounds_with_crashes ... depth 1: 39 new states
+depth 2: 726 new states
+depth 3: 8750 new states
+depth 4: 74792 new states
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 23.30s
+
+[exit 0, 23 s]

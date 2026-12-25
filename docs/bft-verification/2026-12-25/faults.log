@@ -1,0 +1,154 @@
+date:   2026-12-25T10:06:22Z
+commit: 1a16378811b1091ded548e8280c56b2f1cf28168
+changed sources: 0
+rustc:  rustc 1.94.0 (4a4ef493e 2026-03-02)
+
+== unchanged (must pass)
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test result: ok. 26 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 4.89s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.00s
+[exit 0, 22 s]
+
+== ignore-lock (must fail)
+
+$ patch -p1 -i ./mistlib-consensus-core/bft-verify/faults/ignore-lock.patch
+patching file mistlib-consensus-core/src/bft/engine.rs
+patching file mistlib-consensus-core/src/bft/safety.rs
+[exit 0, 0 s]
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test bft::engine::model_tests::a_lock_holds_until_a_newer_quorum_releases_it ... FAILED
+test bft::engine::model_tests::every_order_of_two_rounds_follows_the_rules ... FAILED
+test result: FAILED. 24 passed; 2 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.53s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.39s
+[exit 101, 16 s]
+-> detected
+
+== precommit-not-persisted (must fail)
+
+$ patch -p1 -i ./mistlib-consensus-core/bft-verify/faults/precommit-not-persisted.patch
+patching file mistlib-consensus-core/src/bft/engine.rs
+[exit 0, 0 s]
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test bft::engine::model_tests::a_lock_holds_until_a_newer_quorum_releases_it ... FAILED
+test bft::engine::model_tests::every_order_of_two_rounds_follows_the_rules ... FAILED
+test bft::engine::model_tests::crashes_at_every_write_change_nothing ... FAILED
+test result: FAILED. 23 passed; 3 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test a_restart_of_everyone_does_not_strand_nodes_in_different_rounds ... FAILED
+test membership_changes_survive_chaos ... FAILED
+test a_lost_voting_record_is_detected ... FAILED
+test chaos_is_safe_and_ends_when_the_network_recovers ... FAILED
+test a_restart_of_everyone_keeps_what_was_locked ... FAILED
+test crashes_around_every_write_never_cause_a_second_vote ... FAILED
+test the_same_seed_gives_the_same_run ... FAILED
+test properties::any_schedule_is_safe_and_recovers ... FAILED
+test result: FAILED. 11 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.31s
+[exit 101, 4 s]
+-> detected
+
+== quorum-2f-plus-1 (must fail)
+
+$ patch -p1 -i ./mistlib-consensus-core/bft-verify/faults/quorum-2f-plus-1.patch
+patching file mistlib-consensus-core/src/bft/types.rs
+[exit 0, 0 s]
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test bft::types::tests::two_quorums_always_share_a_correct_validator ... FAILED
+test result: FAILED. 25 passed; 1 failed; 3 ignored; 0 measured; 0 filtered out; finished in 5.07s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.09s
+[exit 101, 23 s]
+-> detected
+
+== quorum-not-adopted (must fail)
+
+$ patch -p1 -i ./mistlib-consensus-core/bft-verify/faults/quorum-not-adopted.patch
+patching file mistlib-consensus-core/src/bft/tally.rs
+[exit 0, 0 s]
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test bft::engine::model_tests::a_lock_holds_until_a_newer_quorum_releases_it ... FAILED
+test result: FAILED. 25 passed; 1 failed; 3 ignored; 0 measured; 0 filtered out; finished in 4.17s
+test votes_reach_validators_without_a_direct_link ... FAILED
+test a_silent_leader_costs_one_round ... FAILED
+test a_restart_of_everyone_does_not_strand_nodes_in_different_rounds ... FAILED
+test a_minority_partition_waits_and_catches_up ... FAILED
+test a_learner_joins_replaces_and_leaves ... FAILED
+test flapping_links_only_delay ... FAILED
+test a_restart_of_everyone_keeps_what_was_locked ... FAILED
+test membership_changes_survive_chaos ... FAILED
+test double_votes_are_reported_with_proof ... FAILED
+test chaos_is_safe_and_ends_when_the_network_recovers ... FAILED
+test faulty_validators_neither_split_nor_stop_the_cluster ... FAILED
+test crashes_around_every_write_never_cause_a_second_vote ... FAILED
+test properties::any_schedule_is_safe_and_recovers ... FAILED
+test result: FAILED. 6 passed; 13 failed; 0 ignored; 0 measured; 0 filtered out; finished in 89.47s
+[exit 101, 94 s]
+-> detected
+
+== release-lock-by-old-quorum (must fail)
+
+$ patch -p1 -i ./mistlib-consensus-core/bft-verify/faults/release-lock-by-old-quorum.patch
+patching file mistlib-consensus-core/src/bft/engine.rs
+patching file mistlib-consensus-core/src/bft/safety.rs
+[exit 0, 0 s]
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test bft::engine::model_tests::a_lock_holds_until_a_newer_quorum_releases_it ... FAILED
+test result: FAILED. 25 passed; 1 failed; 3 ignored; 0 measured; 0 filtered out; finished in 3.60s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.00s
+[exit 101, 22 s]
+-> detected
+
+== round-entry-not-persisted (must fail)
+
+$ patch -p1 -i ./mistlib-consensus-core/bft-verify/faults/round-entry-not-persisted.patch
+patching file mistlib-consensus-core/src/bft/safety.rs
+[exit 0, 0 s]
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test result: ok. 26 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 5.69s
+test a_restart_of_everyone_does_not_strand_nodes_in_different_rounds ... FAILED
+test result: FAILED. 18 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.60s
+[exit 101, 20 s]
+-> detected
+
+== send-before-persist (must fail)
+
+$ patch -p1 -i ./mistlib-consensus-core/bft-verify/faults/send-before-persist.patch
+patching file mistlib-consensus-core/src/bft/engine.rs
+[exit 0, 0 s]
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test bft::engine::model_tests::a_lock_holds_until_a_newer_quorum_releases_it ... FAILED
+test bft::engine::model_tests::every_order_of_two_rounds_follows_the_rules ... FAILED
+test bft::engine::model_tests::crashes_at_every_write_change_nothing ... FAILED
+test result: FAILED. 23 passed; 3 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test membership_changes_survive_chaos ... FAILED
+test crashes_around_every_write_never_cause_a_second_vote ... FAILED
+test chaos_is_safe_and_ends_when_the_network_recovers ... FAILED
+test result: FAILED. 16 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.02s
+[exit 101, 26 s]
+-> detected
+
+== signature-not-compared (must fail)
+
+$ patch -p1 -i ./mistlib-consensus-core/bft-verify/faults/signature-not-compared.patch
+patching file mistlib-consensus-core/src/bft/engine.rs
+[exit 0, 0 s]
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test result: ok. 26 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 2.84s
+test the_same_seed_gives_the_same_run ... FAILED
+test crashes_around_every_write_never_cause_a_second_vote ... FAILED
+test faulty_validators_neither_split_nor_stop_the_cluster ... FAILED
+test chaos_is_safe_and_ends_when_the_network_recovers ... FAILED
+test properties::any_schedule_is_safe_and_recovers ... FAILED
+test result: FAILED. 14 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.45s
+[exit 101, 33 s]
+-> detected
+
+== skip-round-on-f-votes (must fail)
+
+$ patch -p1 -i ./mistlib-consensus-core/bft-verify/faults/skip-round-on-f-votes.patch
+patching file mistlib-consensus-core/src/bft/engine.rs
+[exit 0, 0 s]
+$ timeout 300 cargo test --locked -p mistlib-consensus-core --features bft --lib --test bft_sim --no-fail-fast
+test result: ok. 26 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 2.68s
+test crashes_around_every_write_never_cause_a_second_vote ... FAILED
+test faulty_validators_neither_split_nor_stop_the_cluster ... FAILED
+test chaos_is_safe_and_ends_when_the_network_recovers ... FAILED
+[exit 124, 300 s]
+-> detected

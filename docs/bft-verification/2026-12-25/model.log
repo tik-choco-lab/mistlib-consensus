@@ -1,0 +1,33 @@
+date:   2026-12-25T09:58:00Z
+commit: 1a16378811b1091ded548e8280c56b2f1cf28168
+changed sources: 0
+rustc:  rustc 1.94.0 (4a4ef493e 2026-03-02)
+
+$ cargo test --locked -p mistlib-consensus-core --features bft --lib model_tests:: -- --nocapture --test-threads 1
+   Compiling mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.24s
+     Running unittests src/lib.rs (target/debug/deps/mistlib_consensus_core-99c6bd8caa083163)
+
+running 6 tests
+test bft::engine::model_tests::a_lock_holds_until_a_newer_quorum_releases_it ... depth 1: 26 new states
+depth 2: 419 new states
+depth 3: 4890 new states
+depth 4: 42288 new states
+ok
+test bft::engine::model_tests::crashes_at_every_write_change_nothing ... depth 1: 39 new states
+depth 2: 726 new states
+depth 3: 8750 new states
+ok
+test bft::engine::model_tests::deep_three_rounds_with_crashes ... ignored, needs gigabytes of memory; run with --release
+test bft::engine::model_tests::deep_two_rounds ... ignored, needs gigabytes of memory; run with --release
+test bft::engine::model_tests::deep_two_rounds_with_crashes ... ignored, needs gigabytes of memory; run with --release
+test bft::engine::model_tests::every_order_of_two_rounds_follows_the_rules ... depth 1: 20 new states
+depth 2: 199 new states
+depth 3: 1437 new states
+depth 4: 7510 new states
+depth 5: 26345 new states
+ok
+
+test result: ok. 3 passed; 0 failed; 3 ignored; 0 measured; 23 filtered out; finished in 4.69s
+
+[exit 0, 9 s]

@@ -1,0 +1,22 @@
+--- a/mistlib-consensus-core/src/bft/engine.rs
++++ b/mistlib-consensus-core/src/bft/engine.rs
+@@ -1317,7 +1317,7 @@
+                 if quorum != Some(id) {
+                     return false; // Wait for the quorum or the timeout.
+                 }
+-                same || lock.is_some_and(|lock| lock.round <= vr)
++                true
+             }
+         };
+         self.prevote(accept.then_some(id), proposal.valid_round, out);
+--- a/mistlib-consensus-core/src/bft/safety.rs
++++ b/mistlib-consensus-core/src/bft/safety.rs
+@@ -119,7 +119,7 @@
+                     return Err("a second prevote in one round");
+                 }
+                 if let (Some(id), Some(lock)) = (block, &self.locked) {
+-                    let released = quorum_round.is_some_and(|r| lock.round <= r && r < round);
++                    let released = quorum_round.is_some_and(|r| r < round);
+                     if id != lock.id && !released {
+                         return Err("a prevote against the lock");
+                     }

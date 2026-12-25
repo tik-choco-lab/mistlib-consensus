@@ -1,0 +1,13 @@
+--- a/mistlib-consensus-core/src/bft/tally.rs
++++ b/mistlib-consensus-core/src/bft/tally.rs
+@@ -47,9 +47,7 @@
+         for vote in &votes {
+             self.votes.entry(vote.voter).or_insert(*vote);
+         }
+-        if self.quorum.is_none() {
+-            self.quorum = Some((id, votes));
+-        }
++        let _ = id;
+     }
+ 
+     pub fn get(&self, voter: &ValidatorId) -> Option<&Vote> {

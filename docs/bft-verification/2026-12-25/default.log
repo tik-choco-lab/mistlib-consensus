@@ -1,0 +1,222 @@
+date:   2026-12-25T09:56:10Z
+commit: 1a16378811b1091ded548e8280c56b2f1cf28168
+changed sources: 0
+rustc:  rustc 1.94.0 (4a4ef493e 2026-03-02)
+
+$ cargo build --workspace --locked
+   Compiling mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s
+[exit 0, 0 s]
+
+$ cargo test --workspace --locked
+   Compiling mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s
+     Running unittests src/lib.rs (target/debug/deps/mistlib_consensus_bench-38e313129fd863ac)
+
+running 3 tests
+test client::tests::closed_loop_replaces_committed_and_retries_lost_commands ... ok
+test client::tests::open_loop_ignores_progress ... ok
+test stats::tests::percentiles_use_nearest_rank ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/mistlib_consensus_bench-159edb8f7d9216d2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bft_proto.rs (target/debug/deps/bft_proto-d35acc75ca7698d1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/harness.rs (target/debug/deps/harness-1019de2bfb32e00d)
+
+running 5 tests
+test raft_rejects_more_voters_than_the_core_supports ... ok
+test raft_commits_and_reports_no_signatures ... ok
+test raft_forger_is_reported_as_a_violation ... ok
+test live_run_commits_in_one_order ... ok
+test raft_append_exchanges_pile_up_when_commands_outpace_the_round_trip ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.21s
+
+     Running unittests src/lib.rs (target/debug/deps/mistlib_consensus_core-5a24438ea439a17b)
+
+running 19 tests
+test error::tests::every_error_message_has_a_next_step ... ok
+test readme_tests::localized_quickstarts_name_existing_examples ... ok
+test state::tests::candidate_steps_down_on_append_entries_same_term ... ok
+test state::tests::commit_index_monotonic_and_entries_applied_exactly_once_in_order ... ok
+test state::tests::election_majority_votes_becomes_leader ... ok
+test readme_tests::localized_quickstarts_show_raft_first_commit_output ... ok
+test state::tests::higher_term_forces_follower ... ok
+test state::tests::conflicting_entries_are_truncated ... ok
+test state::tests::leader_steps_down_on_higher_term_response ... ok
+test state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command ... ok
+test state::tests::mismatched_prev_log_triggers_next_index_backoff_and_retry ... ok
+test state::tests::log_replication_and_commit_advance_on_quorum ... ok
+test state::tests::vote_denied_on_stale_log ... ok
+test state::tests::single_node_cluster_commits_immediately_via_self_quorum ... ok
+test state::tests::split_vote_starts_new_election_at_higher_term ... ok
+test state::tests::votes_only_once_per_term ... ok
+test state::tests::returning_follower_applies_missed_commands_in_order ... ok
+test transport::tests::undecodable_bytes_suggest_consensus_mode_mismatch ... ok
+test readme_tests::localized_quickstarts_name_registered_tests ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bft_voting_model.rs (target/debug/deps/bft_voting_model-1b1516a6a65e9558)
+
+running 4 tests
+test agreement_breaks_with_more_than_a_third_byzantine ... ok
+test agreement_breaks_with_2f_plus_1_quorum_when_n_is_5 ... ok
+test agreement_needs_the_safety_record_to_survive_restarts ... ok
+test agreement_holds_with_n_minus_f_quorum ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/cluster.rs (target/debug/deps/cluster-a1fafe67e08f8169)
+
+running 1 test
+test three_node_cluster_elects_leader_and_replicates ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/cluster_advanced.rs (target/debug/deps/cluster_advanced-22177ec92e5a1d52)
+
+running 4 tests
+test restart_reusing_same_storage_rejoins_without_double_apply ... ok
+test leader_failover_elects_new_leader_and_keeps_committing ... ok
+test randomized_stress_all_nodes_converge_on_identical_log ... ok
+test partition_minority_cannot_commit_majority_progresses_and_heals ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/doc_paths.rs (target/debug/deps/doc_paths-6e7d874c9d3fd26b)
+
+running 1 test
+test doc_source_paths_exist ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/raft_facade.rs (target/debug/deps/raft_facade-07225d42ffe6b3fc)
+
+running 1 test
+test raft_only_facade_commits_with_any_feature_set ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/raft_snapshot_driver.rs (target/debug/deps/raft_snapshot_driver-696aec5aed718f0f)
+
+running 2 tests
+test restarted_lagging_replica_receives_snapshot_then_tail_in_application_order ... ok
+test explicit_learner_follows_then_promotes_through_joint_consensus ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/raft_snapshot_membership.rs (target/debug/deps/raft_snapshot_membership-50c012296d244595)
+
+running 26 tests
+test a_disjoint_new_majority_cannot_commit_an_uncommitted_joint_configuration ... ok
+test adding_learner_is_replicated_without_changing_voter_quorum ... ok
+test committed_conflicting_entry_and_nonsequential_append_are_rejected ... ok
+test compacted_membership_recovers_and_uncommitted_tail_can_be_replaced ... ok
+test delayed_append_preserves_a_longer_matching_suffix_and_acks_only_its_prefix ... ok
+test concurrent_change_and_empty_voter_set_are_rejected ... ok
+test ephemeral_discovery_elects_one_leader_and_rejects_application_replication ... ok
+test effective_final_membership_is_not_reported_committed_until_final_log_entry_commits ... ok
+test higher_term_without_a_leader_clears_stale_leader_hint ... ok
+test compaction_refuses_uncommitted_unapplied_or_repeated_index ... ok
+test installing_matching_snapshot_preserves_tail_but_conflicting_snapshot_discards_it ... ok
+test invalid_snapshot_membership_is_rejected_during_restart ... ok
+test joint_change_requires_both_old_and_new_majorities_and_final_commit ... ok
+test joint_membership_recovers_from_uncommitted_log_and_elections_need_both_quorums ... ok
+test lagging_follower_gets_snapshot_then_remaining_tail ... ok
+test learners_do_not_campaign_or_count_for_election ... ok
+test promotion_requires_caught_up_learner_and_explicit_ack_even_at_zero ... ok
+test removed_leader_remains_an_accepted_sender_until_final_commit_is_delivered ... ok
+test removed_leader_steps_down_only_after_final_configuration_commits ... ok
+test snapshot_compaction_restores_absolute_indices_and_term ... ok
+test snapshot_duplicate_is_idempotent_but_same_index_different_term_is_not_acked ... ok
+test snapshot_install_application_effect_precedes_successful_ack ... ok
+test snapshot_payload_is_shared_and_legacy_rpc_tags_are_unchanged ... ok
+test stale_snapshot_cannot_regress_committed_state ... ok
+test unknown_or_forged_response_cannot_advance_term_or_commit ... ok
+test replication_backlog_is_batched_and_progress_drives_next_batch ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/shared_list_move.rs (target/debug/deps/shared_list_move-69c4636187d13aa4)
+
+running 1 test
+test committed_move_renders_the_item_once_at_its_destination ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/shared_list_timestamp.rs (target/debug/deps/shared_list_timestamp-7477bcb24eaf638f)
+
+running 1 test
+test committed_rename_uses_the_proposers_timestamp_on_both_peers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests examples/raft_first_commit.rs (target/debug/examples/raft_first_commit-2fad86541ec2cc37)
+
+running 1 test
+test all_three_nodes_apply_the_same_command ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/mistlib_consensus_native-2d009288dc1e1f2e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bft.rs (target/debug/deps/bft-22fdc8bddf1ad75c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/smoke.rs (target/debug/deps/smoke-36f667a58a54a3cf)
+
+running 1 test
+test single_node_cluster_becomes_leader ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running unittests src/lib.rs (target/debug/deps/mistlib_consensus_wasm-701be16dd8882a9c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mistlib_consensus_bench
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mistlib_consensus_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mistlib_consensus_native
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mistlib_consensus_wasm
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[exit 0, 4 s]

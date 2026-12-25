@@ -1,0 +1,11 @@
+--- a/mistlib-consensus-core/src/bft/safety.rs
++++ b/mistlib-consensus-core/src/bft/safety.rs
+@@ -96,7 +96,7 @@
+             self.proposal = None;
+             self.prevote = None;
+             self.precommit = None;
+-            self.entry = entry.to_vec();
++            self.entry = entry[..0].to_vec();
+         }
+     }
+ 

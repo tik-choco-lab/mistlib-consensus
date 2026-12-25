@@ -1,0 +1,11 @@
+--- a/mistlib-consensus-core/src/bft/engine.rs
++++ b/mistlib-consensus-core/src/bft/engine.rs
+@@ -1155,7 +1155,7 @@
+         let latest = self.voters_ahead();
+         let mut numbers: Vec<_> = latest.into_values().collect();
+         numbers.sort_unstable_by(|a, b| b.cmp(a));
+-        let Some(&target) = numbers.get(self.set().max_faults()) else {
++        let Some(&target) = numbers.get(self.set().max_faults() - 1) else {
+             return false;
+         };
+         let entry = self

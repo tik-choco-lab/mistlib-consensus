@@ -1,0 +1,267 @@
+date:   2026-12-25T09:58:09Z
+commit: 1a16378811b1091ded548e8280c56b2f1cf28168
+changed sources: 0
+rustc:  rustc 1.94.0 (4a4ef493e 2026-03-02)
+
+$ cargo fmt --all -- --check
+[exit 0, 1 s]
+
+$ cargo clippy --workspace --all-targets --locked -- -D warnings
+    Checking cfg-if v1.0.4
+   Compiling libc v0.2.192
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.46
+    Checking zeroize v1.9.0
+   Compiling version_check v0.9.5
+    Checking typenum v1.20.1
+    Checking subtle v2.6.1
+    Checking const-oid v0.9.6
+    Checking pin-project-lite v0.2.17
+    Checking once_cell v1.21.4
+   Compiling serde_core v1.0.228
+    Checking futures-sink v0.3.32
+    Checking memchr v2.8.2
+    Checking futures-core v0.3.32
+    Checking slab v0.4.12
+    Checking cpufeatures v0.2.17
+    Checking futures-io v0.3.32
+   Compiling serde v1.0.228
+    Checking futures-task v0.3.32
+   Compiling zerocopy v0.8.52
+   Compiling parking_lot_core v0.9.12
+    Checking base16ct v0.2.0
+   Compiling zmij v1.0.21
+    Checking smallvec v1.15.2
+    Checking opaque-debug v0.3.1
+    Checking scopeguard v1.2.0
+   Compiling thiserror v2.0.18
+   Compiling serde_json v1.0.150
+   Compiling anyhow v1.0.103
+    Checking half v1.8.3
+    Checking itoa v1.0.18
+    Checking web-time v1.1.0
+    Checking unsigned-varint v0.8.0
+    Checking lock_api v0.4.14
+    Checking rand_core v0.10.1
+   Compiling getrandom v0.4.4
+   Compiling autocfg v1.5.2
+   Compiling cpufeatures v0.3.2
+    Checking core_detect v1.0.0
+    Checking bitflags v2.13.0
+    Checking der v0.7.10
+    Checking futures-channel v0.3.32
+    Checking unarray v0.1.4
+    Checking regex-syntax v0.8.12
+    Checking tracing-core v0.1.36
+   Compiling wasm-bindgen-shared v0.2.126
+   Compiling rustversion v1.0.22
+   Compiling bumpalo v3.20.3
+    Checking rand_xorshift v0.5.0
+   Compiling generic-array v0.14.7
+   Compiling num-traits v0.2.19
+    Checking chacha20 v0.10.2
+   Compiling wasm-bindgen v0.2.126
+   Compiling syn v2.0.118
+    Checking spki v0.7.3
+    Checking pkcs8 v0.10.2
+    Checking block-buffer v0.10.4
+    Checking inout v0.1.4
+    Checking sec1 v0.7.3
+    Checking getrandom v0.2.17
+    Checking errno v0.3.14
+    Checking socket2 v0.6.4
+    Checking mio v1.2.1
+    Checking signal-hook-registry v1.4.8
+    Checking rand_core v0.6.4
+    Checking rand v0.10.5
+    Checking parking_lot v0.12.5
+    Checking crypto-common v0.1.7
+    Checking ff v0.13.1
+    Checking crypto-bigint v0.5.5
+    Checking digest v0.10.7
+    Checking cipher v0.4.4
+    Checking universal-hash v0.5.1
+    Checking aead v0.5.2
+    Checking group v0.13.0
+    Checking polyval v0.6.2
+    Checking hmac v0.12.1
+    Checking signature v2.2.0
+    Checking sha2 v0.10.9
+    Checking ctr v0.9.2
+    Checking aes v0.8.4
+    Checking ghash v0.5.1
+    Checking hkdf v0.12.4
+    Checking rfc6979 v0.4.0
+    Checking proptest v1.12.0
+    Checking aes-gcm v0.10.3
+    Checking elliptic-curve v0.13.8
+    Checking ecdsa v0.16.9
+    Checking k256 v0.13.4
+    Checking ppv-lite86 v0.2.21
+    Checking rand_chacha v0.3.1
+   Compiling wasm-bindgen-macro-support v0.2.126
+    Checking rand v0.8.6
+   Compiling futures-macro v0.3.32
+   Compiling serde_derive v1.0.228
+   Compiling tokio-macros v2.7.0
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror-impl v2.0.18
+   Compiling async-trait v0.1.89
+    Checking futures-util v0.3.32
+    Checking tracing v0.1.44
+   Compiling wasm-bindgen-macro v0.2.126
+    Checking bytes v1.12.0
+    Checking bincode v1.3.3
+    Checking serde_cbor v0.11.2
+    Checking futures-executor v0.3.32
+    Checking futures v0.3.32
+    Checking tokio v1.52.3
+    Checking js-sys v0.3.103
+    Checking console_error_panic_hook v0.1.7
+    Checking mistlib-core v0.7.1 (https://github.com/tik-choco-lab/mistlib.git?tag=v0.7.1#ec586ec8)
+    Checking wasm-bindgen-futures v0.4.76
+    Checking gloo-timers v0.3.0
+    Checking mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+    Checking mistlib-consensus-bench v0.1.0 (./mistlib-consensus-bench)
+    Checking mistlib-consensus-native v0.1.0 (./mistlib-consensus-native)
+    Checking mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.05s
+[exit 0, 11 s]
+
+$ cargo clippy --workspace --all-targets --locked --features bft -- -D warnings
+   Compiling semver v1.0.28
+   Compiling curve25519-dalek-derive v0.1.1
+    Checking ed25519 v2.2.3
+   Compiling rustc_version v0.4.1
+   Compiling curve25519-dalek v4.1.3
+    Checking ed25519-dalek v2.2.0
+    Checking mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+    Checking mistlib-consensus-bench v0.1.0 (./mistlib-consensus-bench)
+    Checking mistlib-consensus-native v0.1.0 (./mistlib-consensus-native)
+    Checking mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.59s
+[exit 0, 3 s]
+
+$ cargo clippy --workspace --all-targets --locked --features hotstuff -- -D warnings
+    Checking mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+    Checking mistlib-consensus-bench v0.1.0 (./mistlib-consensus-bench)
+    Checking mistlib-consensus-native v0.1.0 (./mistlib-consensus-native)
+    Checking mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.98s
+[exit 0, 3 s]
+
+$ cargo clippy --workspace --all-targets --locked --all-features -- -D warnings
+    Checking mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+    Checking mistlib-consensus-bench v0.1.0 (./mistlib-consensus-bench)
+    Checking mistlib-consensus-native v0.1.0 (./mistlib-consensus-native)
+    Checking mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.35s
+[exit 0, 4 s]
+
+$ cargo clippy -p mistlib-consensus-wasm --all-targets --target wasm32-unknown-unknown --locked --features bft -- -D warnings
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.46
+   Compiling wasm-bindgen-shared v0.2.126
+   Compiling rustversion v1.0.22
+    Checking once_cell v1.21.4
+   Compiling bumpalo v3.20.3
+    Checking pin-project-lite v0.2.17
+    Checking cfg-if v1.0.4
+    Checking futures-core v0.3.32
+    Checking slab v0.4.12
+    Checking futures-task v0.3.32
+    Checking zeroize v1.9.0
+   Compiling version_check v0.9.5
+    Checking typenum v1.20.1
+    Checking subtle v2.6.1
+    Checking const-oid v0.9.6
+   Compiling serde_core v1.0.228
+   Compiling serde v1.0.228
+   Compiling zerocopy v0.8.52
+   Compiling zmij v1.0.21
+   Compiling semver v1.0.28
+    Checking base16ct v0.2.0
+    Checking opaque-debug v0.3.1
+   Compiling serde_json v1.0.150
+    Checking itoa v1.0.18
+    Checking memchr v2.8.2
+   Compiling thiserror v2.0.18
+   Compiling anyhow v1.0.103
+   Compiling libm v0.2.16
+    Checking half v1.8.3
+   Compiling autocfg v1.5.2
+    Checking unsigned-varint v0.8.0
+    Checking cast v0.3.0
+    Checking oorandom v11.1.5
+    Checking futures-channel v0.3.32
+    Checking wasm-bindgen-test-shared v0.2.126
+    Checking nu-ansi-term v0.50.3
+    Checking tracing-core v0.1.36
+    Checking der v0.7.10
+   Compiling rustc_version v0.4.1
+   Compiling generic-array v0.14.7
+   Compiling num-traits v0.2.19
+   Compiling curve25519-dalek v4.1.3
+   Compiling wasm-bindgen v0.2.126
+   Compiling syn v2.0.118
+    Checking spki v0.7.3
+    Checking pkcs8 v0.10.2
+    Checking block-buffer v0.10.4
+    Checking inout v0.1.4
+    Checking sec1 v0.7.3
+    Checking ppv-lite86 v0.2.21
+   Compiling wasm-bindgen-macro-support v0.2.126
+   Compiling futures-macro v0.3.32
+   Compiling serde_derive v1.0.228
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror-impl v2.0.18
+   Compiling async-trait v0.1.89
+   Compiling tokio-macros v2.7.0
+   Compiling wasm-bindgen-test-macro v0.3.76
+    Checking tokio v1.52.3
+    Checking futures-util v0.3.32
+    Checking tracing v0.1.44
+   Compiling wasm-bindgen-macro v0.2.126
+    Checking serde_cbor v0.11.2
+    Checking bincode v1.3.3
+    Checking bytes v1.12.0
+    Checking js-sys v0.3.103
+    Checking console_error_panic_hook v0.1.7
+    Checking getrandom v0.2.17
+    Checking web-time v1.1.0
+    Checking wasm-bindgen-futures v0.4.76
+    Checking gloo-timers v0.3.0
+    Checking wasm-bindgen-test v0.3.76
+    Checking rand_core v0.6.4
+    Checking crypto-common v0.1.7
+    Checking ff v0.13.1
+    Checking crypto-bigint v0.5.5
+    Checking rand_chacha v0.3.1
+    Checking group v0.13.0
+    Checking digest v0.10.7
+    Checking cipher v0.4.4
+    Checking universal-hash v0.5.1
+    Checking aead v0.5.2
+    Checking rand v0.8.6
+    Checking polyval v0.6.2
+    Checking ghash v0.5.1
+    Checking hmac v0.12.1
+    Checking signature v2.2.0
+    Checking sha2 v0.10.9
+    Checking aes v0.8.4
+    Checking ctr v0.9.2
+    Checking ed25519 v2.2.3
+    Checking hkdf v0.12.4
+    Checking rfc6979 v0.4.0
+    Checking aes-gcm v0.10.3
+    Checking elliptic-curve v0.13.8
+    Checking ecdsa v0.16.9
+    Checking ed25519-dalek v2.2.0
+    Checking k256 v0.13.4
+    Checking mistlib-core v0.7.1 (https://github.com/tik-choco-lab/mistlib.git?tag=v0.7.1#ec586ec8)
+    Checking mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+    Checking mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 24.32s
+[exit 0, 24 s]

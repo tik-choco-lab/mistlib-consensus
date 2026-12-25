@@ -1,0 +1,11 @@
+--- a/mistlib-consensus-core/src/bft/types.rs
++++ b/mistlib-consensus-core/src/bft/types.rs
+@@ -89,7 +89,7 @@
+     /// Votes needed for a decision: `n - f`. Two quorums always share a
+     /// correct validator, which `2f + 1` does not give for every `n`.
+     pub fn quorum(&self) -> usize {
+-        self.len() - self.max_faults()
++        2 * self.max_faults() + 1
+     }
+ 
+     /// The validator that proposes at this height and round.

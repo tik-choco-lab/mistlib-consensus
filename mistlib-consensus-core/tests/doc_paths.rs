@@ -11,6 +11,7 @@ const DOCS: &[&str] = &[
     "docs/benchmarks.ja.md",
     "docs/bft-engine-design.ja.md",
     "docs/bft-selection.ja.md",
+    "docs/bft-verification.ja.md",
     "docs/hotstuff-design.md",
     "docs/hotstuff-feature.md",
     "docs/hotstuff-patents.ja.md",

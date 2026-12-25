@@ -1,0 +1,11 @@
+--- a/mistlib-consensus-core/src/bft/engine.rs
++++ b/mistlib-consensus-core/src/bft/engine.rs
+@@ -703,7 +703,7 @@
+                 .iter()
+                 .find(|v| (v.round, v.kind) == (vote.round, vote.kind))
+         });
+-        counted.or(ahead) == Some(vote)
++        counted.or(ahead).map(|v| v.block) == Some(vote.block)
+     }
+ 
+     /// Counts a verified vote. Returns the vote it contradicts, if any.
