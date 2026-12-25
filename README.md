@@ -421,10 +421,11 @@ driver that owns the timers and the event loop.
 Experimental. Usable for prototypes and research; not hardened for production. No external
 security audit has been done. Specifically:
 
-- **Raft sends too much when commands outpace the round trip.** If commands arrive faster than one
-  network round trip, append messages pile up and can saturate the uplink. With four nodes and
-  25–35 ms one-way delay, 15 commands per second took 42 messages per command and 20 per second took
-  1,207. Until this is fixed, batch edits so that proposals are well over one round trip apart.
+- **Raft sends each follower one append at a time.** Commands that arrive before the answer go out
+  together in the next append, up to 128 of them. Traffic no longer piles up, but a command can wait
+  one extra round trip. With four nodes, 25–35 ms one-way delay and 20 commands per second, a command
+  took 11 messages and the 99th percentile commit latency was 182 ms. From 80 nodes on, a heavy load
+  can outrun a 100 Mbps uplink, which causes elections and can stop commits.
 - **HotStuff can stop committing within its fault bound.** It needs four live validators in a row in
   the leader rotation. With four validators, one crash is enough to stop it. Committed commands stay
   consistent.

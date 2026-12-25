@@ -42,19 +42,29 @@ fn raft_forger_is_reported_as_a_violation() {
     assert_ne!(row.get("violations"), "0");
 }
 
-/// While commands arrive faster than one round trip, every acknowledgement
-/// triggers another append and the append exchanges pile up.
+/// Each follower has one append in flight, however fast commands arrive. The
+/// messages per command must fall with the rate, not grow.
 #[test]
-fn raft_append_exchanges_pile_up_when_commands_outpace_the_round_trip() {
-    let messages = |rate| -> f64 {
-        let row = run(&Config {
-            load: Load::Open(rate),
-            ..config(Kind::Raft, 4)
-        })
-        .unwrap();
-        row.get("msgs_per_cmd").parse().unwrap()
-    };
-    assert!(messages(20) > 10.0 * messages(10));
+fn raft_sends_less_per_command_when_commands_outpace_the_round_trip() {
+    for n in [4, 16] {
+        let messages = |rate| -> f64 {
+            let row = run(&Config {
+                load: Load::Open(rate),
+                retry_ms: 30_000,
+                ..config(Kind::Raft, n)
+            })
+            .unwrap();
+            assert_eq!(row.get("violations"), "0");
+            let committed: f64 = row.get("throughput_cps").parse().unwrap();
+            assert!(committed > 0.98 * rate as f64, "{n} nodes: {committed}");
+            row.get("msgs_per_cmd").parse().unwrap()
+        };
+        let per_command = [10, 15, 20, 50, 100, 1_000].map(messages);
+        assert!(
+            per_command.windows(2).all(|w| w[1] < w[0]),
+            "{n} nodes: {per_command:?}"
+        );
+    }
 }
 
 #[test]

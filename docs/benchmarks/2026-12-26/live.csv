@@ -1,0 +1,13 @@
+mode,engine,n,voters,store,load,batch,payload,duration_ms,commands,throughput_cps,p50_ms,p95_ms,p99_ms,msgs_per_cmd,bytes_per_cmd,verify_per_cmd,persists_per_cmd,persisted_bytes_per_cmd,cpu_us_per_cmd,cpu_cores,peak_rss_kib,agree,evidence,halted,args
+live,raft,4,4,memory,Closed(1),64,128,5000,19134,3826.8,0.38,0.61,0.65,6.03,730.44,0.00,0.00,0.00,508.73,1.95,33164,true,0,0,--engine raft --n 4 --window 1 --duration-ms 5000
+live,raft,4,4,memory,Closed(256),64,128,5000,64256,12851.2,24.12,37.54,39.47,0.06,457.91,0.00,0.00,0.00,102.86,1.32,108764,true,0,0,--engine raft --n 4 --window 256 --duration-ms 5000
+live,raft,7,7,memory,Closed(1),64,128,5000,14270,2854.0,0.52,0.90,1.02,12.08,1461.76,0.00,0.00,0.00,1173.22,3.35,47372,true,0,0,--engine raft --n 7 --window 1 --duration-ms 5000
+live,raft,7,7,memory,Closed(256),64,128,5000,58624,11724.8,28.63,42.53,44.14,0.11,915.45,0.00,0.00,0.00,175.39,2.06,173164,true,0,0,--engine raft --n 7 --window 256 --duration-ms 5000
+live,raft,10,10,memory,Closed(1),64,128,5000,12856,2571.1,0.60,0.93,1.05,18.14,2193.25,0.00,0.00,0.00,1551.68,3.99,57000,true,0,0,--engine raft --n 10 --window 1 --duration-ms 5000
+live,raft,10,10,memory,Closed(256),64,128,5000,55808,11161.6,30.35,45.44,48.12,0.17,1375.37,0.00,0.00,0.00,235.17,2.62,234284,true,0,0,--engine raft --n 10 --window 256 --duration-ms 5000
+live,raft,16,16,memory,Closed(1),64,128,5000,11172,2234.4,0.66,1.00,1.14,30.27,3657.19,0.00,0.00,0.00,1980.26,4.42,72812,true,0,0,--engine raft --n 16 --window 1 --duration-ms 5000
+live,raft,16,16,memory,Closed(256),64,128,5000,51200,10240.0,34.42,48.31,50.61,0.29,2288.49,0.00,0.00,0.00,441.38,4.52,346100,true,0,0,--engine raft --n 16 --window 256 --duration-ms 5000
+live,raft,31,31,memory,Closed(1),64,128,5000,7950,1590.0,0.95,1.54,1.76,60.75,7324.30,0.00,0.00,0.00,5352.22,8.51,106112,true,0,0,--engine raft --n 31 --window 1 --duration-ms 5000
+live,raft,31,31,memory,Closed(256),64,128,5000,42500,8500.0,41.78,78.65,104.73,0.60,4583.91,0.00,0.00,0.00,1270.39,10.80,554128,true,0,0,--engine raft --n 31 --window 256 --duration-ms 5000
+live,raft,64,64,memory,Closed(1),64,128,5000,5011,1002.2,1.54,2.55,2.88,128.50,15422.93,0.00,0.00,0.00,15812.09,15.85,132140,true,0,0,--engine raft --n 64 --window 1 --duration-ms 5000
+live,raft,64,64,memory,Closed(256),64,128,5000,32736,6547.2,52.40,82.78,104.25,1.33,9612.12,0.00,0.00,0.00,2589.47,16.95,872452,true,0,0,--engine raft --n 64 --window 256 --duration-ms 5000

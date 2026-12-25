@@ -12,6 +12,14 @@ const MEMBERSHIP_PREFIX: &[u8] = b"\0mistlib-raft-membership-v1\0";
 const MAX_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_APPEND_ENTRIES: usize = 128;
 const MAX_APPEND_BYTES: usize = 1024 * 1024;
+/// Heartbeats without an answer before entries or a snapshot are sent again.
+/// The wait doubles with every further attempt, up to the maximum, and starts
+/// at twice the time the last exchange took.
+const RESEND_TICKS: u32 = 3;
+const MAX_RESEND_TICKS: u32 = 16;
+/// A follower that answers after this many silent heartbeats was away, and
+/// what was in flight is taken for lost.
+const SILENT_TICKS: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -69,6 +77,34 @@ pub enum Output {
     MembershipRejected,
 }
 
+/// An append with entries, a probe or a snapshot that was not answered yet.
+#[derive(Debug)]
+struct InFlight {
+    /// An acknowledgement up to this index completes the exchange.
+    last: u64,
+    snapshot: bool,
+    /// Heartbeats since it was first sent.
+    age: u32,
+    /// The age at which it is sent again.
+    resend_at: u32,
+}
+
+/// Limits a follower to one exchange at a time. Heartbeats in between carry
+/// no entries, and their answers do not start another exchange.
+#[derive(Debug, Default)]
+struct Flow {
+    in_flight: Option<InFlight>,
+    /// Heartbeats the last completed exchange took.
+    last_age: u32,
+    /// Heartbeats since the follower was last heard.
+    silent_ticks: u32,
+    /// The follower sends `AppendEntriesConflict`, which names the rejected
+    /// append, so its plain rejections can be ignored.
+    sends_conflicts: bool,
+    /// `prev_log_index` of the append behind the last plain rejection.
+    rejected_prev: Option<u64>,
+}
+
 pub struct RaftState<S: RaftStorage> {
     pub id: NodeId,
     /// All replication destinations, including nonvoting learners.
@@ -84,6 +120,7 @@ pub struct RaftState<S: RaftStorage> {
     next_index: HashMap<NodeId, u64>,
     match_index: HashMap<NodeId, u64>,
     acknowledged: HashSet<NodeId>,
+    flows: HashMap<NodeId, Flow>,
     ephemeral: bool,
 }
 
@@ -175,6 +212,7 @@ impl<S: RaftStorage> RaftState<S> {
             next_index: HashMap::new(),
             match_index: HashMap::new(),
             acknowledged: HashSet::new(),
+            flows: HashMap::new(),
             ephemeral: false,
         };
         state.refresh_membership();
@@ -238,6 +276,7 @@ impl<S: RaftStorage> RaftState<S> {
         self.next_index.retain(|p, _| peers.contains(p));
         self.match_index.retain(|p, _| peers.contains(p));
         self.acknowledged.retain(|p| peers.contains(p));
+        self.flows.retain(|p, _| peers.contains(p));
         for peer in &peers {
             self.next_index.entry(peer.clone()).or_insert(1);
             self.match_index.entry(peer.clone()).or_insert(0);
@@ -275,6 +314,7 @@ impl<S: RaftStorage> RaftState<S> {
         self.next_index.clear();
         self.match_index.clear();
         self.acknowledged.clear();
+        self.flows.clear();
         if was_leader {
             out.push(Output::BecameFollower);
         }
@@ -317,6 +357,7 @@ impl<S: RaftStorage> RaftState<S> {
         self.next_index.clear();
         self.match_index.clear();
         self.acknowledged.clear();
+        self.flows.clear();
         for peer in &self.peers {
             self.next_index.insert(peer.clone(), next);
             self.match_index.insert(peer.clone(), 0);
@@ -327,13 +368,142 @@ impl<S: RaftStorage> RaftState<S> {
         self.finish_joint_if_committed(out);
     }
 
-    fn send_append_entries_to_all(&self, out: &mut Vec<Output>) {
-        for peer in &self.peers {
-            out.push(self.append_entries_for(peer));
+    /// Sends what is new to every follower that has nothing in flight. The
+    /// others get it once they answer. A new leader's empty probe counts too,
+    /// so that entries go out only where the logs are known to match.
+    fn send_append_entries_to_all(&mut self, out: &mut Vec<Output>) {
+        let idle: Vec<_> = self
+            .peers
+            .iter()
+            .filter(|p| self.flows.get(p).is_none_or(|f| f.in_flight.is_none()))
+            .cloned()
+            .collect();
+        for peer in idle {
+            self.start_exchange(&peer, out);
         }
     }
 
-    fn append_entries_for(&self, peer: &NodeId) -> Output {
+    /// Starts the next exchange if there is something left to send.
+    fn send_pending(&mut self, peer: &NodeId, out: &mut Vec<Output>) {
+        let idle = self.flows.get(peer).is_none_or(|f| f.in_flight.is_none());
+        let next = self.next_index.get(peer).copied();
+        if idle && next.is_some_and(|n| n <= self.storage.last_log_index()) {
+            self.start_exchange(peer, out);
+        }
+    }
+
+    fn heartbeat(&mut self, out: &mut Vec<Output>) {
+        let compacted = self.storage.snapshot().map_or(0, |s| s.last_included_index);
+        for peer in self.peers.clone() {
+            let next = self.next_index.get(&peer).copied().unwrap_or(1);
+            let flow = self.flows.entry(peer.clone()).or_default();
+            flow.silent_ticks = flow.silent_ticks.saturating_add(1);
+            // Nothing in this term shows that the follower has the entries
+            // that were compacted meanwhile, so it needs the snapshot.
+            let lagging = next <= compacted && !self.acknowledged.contains(&peer);
+            let Some(in_flight) = flow.in_flight.as_mut().filter(|f| f.snapshot || !lagging) else {
+                self.start_exchange(&peer, out);
+                continue;
+            };
+            in_flight.age = in_flight.age.saturating_add(1);
+            if in_flight.age >= in_flight.resend_at {
+                let wait = in_flight.age.clamp(RESEND_TICKS, MAX_RESEND_TICKS);
+                in_flight.resend_at = in_flight.age.saturating_add(wait);
+                self.resend(&peer, out);
+            } else {
+                out.push(self.empty_append_for(&peer));
+            }
+        }
+    }
+
+    /// Replaces whatever is in flight to `peer`.
+    fn start_exchange(&mut self, peer: &NodeId, out: &mut Vec<Output>) {
+        let output = self.append_entries_for(peer, u64::MAX);
+        let in_flight = match &output {
+            Output::SendMessage {
+                msg: RaftMessage::InstallSnapshot { snapshot, .. },
+                ..
+            } => Some((snapshot.last_included_index, true)),
+            Output::SendMessage {
+                msg:
+                    RaftMessage::AppendEntries {
+                        prev_log_index,
+                        entries,
+                        ..
+                    },
+                ..
+            } => {
+                let last = entries.last().map_or(*prev_log_index, |e| e.index);
+                // Without anything to confirm it is a plain heartbeat.
+                (!entries.is_empty() || last > self.matched_index(peer)).then_some((last, false))
+            }
+            _ => None,
+        };
+        let flow = self.flows.entry(peer.clone()).or_default();
+        flow.in_flight = in_flight.map(|(last, snapshot)| InFlight {
+            last,
+            snapshot,
+            age: 0,
+            resend_at: (flow.last_age * 2).clamp(RESEND_TICKS, MAX_RESEND_TICKS),
+        });
+        out.push(output);
+    }
+
+    /// Sends the same range again. With newer entries in it, the answers to
+    /// both copies could each start another exchange.
+    fn resend(&mut self, peer: &NodeId, out: &mut Vec<Output>) {
+        let Some(last) = self
+            .flows
+            .get(peer)
+            .and_then(|f| f.in_flight.as_ref())
+            .map(|f| f.last)
+        else {
+            return;
+        };
+        let output = self.append_entries_for(peer, last);
+        if let Some(in_flight) = self
+            .flows
+            .get_mut(peer)
+            .and_then(|flow| flow.in_flight.as_mut())
+        {
+            // The log may have been compacted since.
+            if let Output::SendMessage {
+                msg: RaftMessage::InstallSnapshot { snapshot, .. },
+                ..
+            } = &output
+            {
+                in_flight.last = snapshot.last_included_index;
+                in_flight.snapshot = true;
+            }
+        }
+        out.push(output);
+    }
+
+    /// A heartbeat for a follower that still has to answer an append.
+    fn empty_append_for(&self, peer: &NodeId) -> Output {
+        let mut prev_log_index = self.next_index.get(peer).map_or(0, |n| n.saturating_sub(1));
+        let prev_log_term = self.storage.term_at(prev_log_index).unwrap_or_else(|| {
+            let snapshot = self.storage.snapshot();
+            prev_log_index = snapshot.as_ref().map_or(0, |s| s.last_included_index);
+            snapshot.map_or(0, |s| s.last_included_term)
+        });
+        Output::SendMessage {
+            to: peer.clone(),
+            msg: RaftMessage::AppendEntries {
+                term: self.current_term(),
+                leader_id: self.id.clone(),
+                prev_log_index,
+                prev_log_term,
+                entries: Vec::new(),
+                // Older followers lower their commit index if it says more
+                // than the append covers.
+                leader_commit: self.commit_index.min(prev_log_index),
+            },
+        }
+    }
+
+    /// The next append or snapshot for `peer`, with entries up to `last`.
+    fn append_entries_for(&self, peer: &NodeId, last: u64) -> Output {
         let next = self.next_index.get(peer).copied().unwrap_or(1);
         if let Some(snapshot) = self.storage.snapshot() {
             if next <= snapshot.last_included_index {
@@ -348,6 +518,10 @@ impl<S: RaftStorage> RaftState<S> {
             }
         }
         let prev_log_index = next.saturating_sub(1);
+        let mut entries = self
+            .storage
+            .entries_range(next, MAX_APPEND_ENTRIES, MAX_APPEND_BYTES);
+        entries.retain(|e| e.index <= last);
         Output::SendMessage {
             to: peer.clone(),
             msg: RaftMessage::AppendEntries {
@@ -355,9 +529,7 @@ impl<S: RaftStorage> RaftState<S> {
                 leader_id: self.id.clone(),
                 prev_log_index,
                 prev_log_term: self.storage.term_at(prev_log_index).unwrap_or(0),
-                entries: self
-                    .storage
-                    .entries_range(next, MAX_APPEND_ENTRIES, MAX_APPEND_BYTES),
+                entries,
                 leader_commit: self.commit_index,
             },
         }
@@ -416,7 +588,10 @@ impl<S: RaftStorage> RaftState<S> {
                         .as_ref()
                         .is_some_and(|v| v.contains(&self.id));
                 if !still_voter {
-                    self.send_append_entries_to_all(out);
+                    // Its last act as leader, so no answer is waited for.
+                    for peer in &self.peers {
+                        out.push(self.append_entries_for(peer, u64::MAX));
+                    }
                     self.become_follower(self.current_term(), out);
                     self.leader_id = None;
                 }
@@ -526,7 +701,7 @@ impl<S: RaftStorage> RaftState<S> {
             Event::HeartbeatTimeout => {
                 if self.role == Role::Leader {
                     out.push(Output::ResetHeartbeatTimer);
-                    self.send_append_entries_to_all(&mut out);
+                    self.heartbeat(&mut out);
                 }
             }
             Event::ClientPropose { command } => {
@@ -798,8 +973,9 @@ impl<S: RaftStorage> RaftState<S> {
                     self.refresh_membership();
                 }
                 // A delayed partial append/heartbeat certifies only its prefix.
-                if leader_commit > self.commit_index {
-                    self.commit_index = leader_commit.min(matched);
+                let commit = leader_commit.min(matched);
+                if commit > self.commit_index {
+                    self.commit_index = commit;
                     self.maybe_apply_committed(out);
                 }
                 out.push(Output::SendMessage {
@@ -824,6 +1000,8 @@ impl<S: RaftStorage> RaftState<S> {
                 {
                     return;
                 }
+                let flow = self.flows.entry(follower_id.clone()).or_default();
+                let was_silent = std::mem::take(&mut flow.silent_ticks) >= SILENT_TICKS;
                 if success {
                     if match_index > self.storage.last_log_index() {
                         return;
@@ -831,20 +1009,38 @@ impl<S: RaftStorage> RaftState<S> {
                     self.acknowledged.insert(follower_id.clone());
                     let matched = self.match_index.entry(follower_id.clone()).or_insert(0);
                     *matched = (*matched).max(match_index);
-                    self.next_index.insert(follower_id.clone(), *matched + 1);
+                    let pending = match &mut flow.in_flight {
+                        // The answer to a heartbeat or to an older copy.
+                        Some(in_flight) if match_index < in_flight.last => {
+                            if was_silent {
+                                // It is back. What was sent before is lost.
+                                in_flight.age = 0;
+                                in_flight.resend_at = RESEND_TICKS;
+                                self.resend(&follower_id, out);
+                            }
+                            true
+                        }
+                        _ => {
+                            if let Some(done) = flow.in_flight.take() {
+                                flow.last_age = done.age.min(MAX_RESEND_TICKS);
+                            }
+                            let next = self.next_index.entry(follower_id.clone()).or_insert(1);
+                            *next = (*next).max(match_index + 1);
+                            false
+                        }
+                    };
                     self.advance_leader_commit_index(out);
-                    if self.role == Role::Leader
-                        && self
-                            .next_index
-                            .get(&follower_id)
-                            .is_some_and(|n| *n <= self.storage.last_log_index())
-                    {
-                        out.push(self.append_entries_for(&follower_id));
+                    if !pending && self.role == Role::Leader {
+                        self.send_pending(&follower_id, out);
                     }
                 } else {
+                    if flow.sends_conflicts || flow.in_flight.as_ref().is_some_and(|f| f.snapshot) {
+                        return;
+                    }
                     let next = self.next_index.entry(follower_id.clone()).or_insert(1);
                     *next = next.saturating_sub(1).max(1);
-                    out.push(self.append_entries_for(&follower_id));
+                    flow.rejected_prev = Some(*next);
+                    self.start_exchange(&follower_id, out);
                 }
             }
             RaftMessage::AppendEntriesConflict {
@@ -854,13 +1050,20 @@ impl<S: RaftStorage> RaftState<S> {
                 conflict_term,
                 rejected_prev_index,
             } => {
-                if self.role != Role::Leader || term != self.current_term() {
+                if self.role != Role::Leader
+                    || term != self.current_term()
+                    || !self.peers.contains(&follower_id)
+                {
                     return;
                 }
                 let next = self.next_index.get(&follower_id).copied().unwrap_or(1);
-                // Hint may follow its legacy rejection, which decremented next once.
-                if next > rejected_prev_index.saturating_add(1)
-                    || self.matched_index(&follower_id) >= rejected_prev_index
+                let flow = self.flows.entry(follower_id.clone()).or_default();
+                flow.silent_ticks = 0;
+                flow.sends_conflicts = true;
+                // The hint may follow its plain rejection, which decremented
+                // next once. Anything else answers an append that was replaced.
+                if flow.rejected_prev.take() != Some(rejected_prev_index)
+                    && next != rejected_prev_index.saturating_add(1)
                 {
                     return;
                 }
@@ -871,13 +1074,15 @@ impl<S: RaftStorage> RaftState<S> {
                             .iter()
                             .rev()
                             .find(|e| e.term == t)
-                            .map(|e| e.index + 1)
+                            .map(|e| (e.index + 1).min(rejected_prev_index))
                     })
                     .unwrap_or(conflict_index)
-                    .max(self.matched_index(&follower_id) + 1)
-                    .min(self.storage.last_log_index() + 1);
-                self.next_index.insert(follower_id.clone(), jump);
-                out.push(self.append_entries_for(&follower_id));
+                    .min(self.storage.last_log_index() + 1)
+                    .max(1);
+                if jump != next {
+                    self.next_index.insert(follower_id.clone(), jump);
+                    self.start_exchange(&follower_id, out);
+                }
             }
             RaftMessage::InstallSnapshot {
                 term,
@@ -941,7 +1146,15 @@ impl<S: RaftStorage> RaftState<S> {
                 success,
                 last_included_index,
             } => {
-                if self.role != Role::Leader || term != self.current_term() || !success {
+                if self.role != Role::Leader
+                    || term != self.current_term()
+                    || !self.peers.contains(&follower_id)
+                {
+                    return;
+                }
+                let flow = self.flows.entry(follower_id.clone()).or_default();
+                flow.silent_ticks = 0;
+                if !success {
                     return;
                 }
                 if self
@@ -954,8 +1167,18 @@ impl<S: RaftStorage> RaftState<S> {
                 self.acknowledged.insert(follower_id.clone());
                 let matched = self.match_index.entry(follower_id.clone()).or_insert(0);
                 *matched = (*matched).max(last_included_index);
-                self.next_index.insert(follower_id.clone(), *matched + 1);
-                out.push(self.append_entries_for(&follower_id));
+                if flow
+                    .in_flight
+                    .as_ref()
+                    .is_none_or(|f| f.last <= last_included_index)
+                {
+                    if let Some(done) = flow.in_flight.take() {
+                        flow.last_age = done.age.min(MAX_RESEND_TICKS);
+                    }
+                    let next = self.next_index.entry(follower_id.clone()).or_insert(1);
+                    *next = (*next).max(last_included_index + 1);
+                    self.start_exchange(&follower_id, out);
+                }
             }
         }
     }
@@ -1385,6 +1608,307 @@ mod tests {
         assert!(out
             .iter()
             .any(|o| matches!(o, Output::ProposeRejected { .. })));
+    }
+
+    fn accepted(match_index: u64) -> Event {
+        Event::Message {
+            from: NodeId("b".into()),
+            msg: RaftMessage::AppendEntriesResponse {
+                term: 1,
+                success: true,
+                match_index,
+                follower_id: NodeId("b".into()),
+            },
+        }
+    }
+
+    /// First index and number of entries of every append.
+    fn appends(out: &[Output]) -> Vec<(u64, usize)> {
+        out.iter()
+            .filter_map(|o| match o {
+                Output::SendMessage {
+                    msg:
+                        RaftMessage::AppendEntries {
+                            prev_log_index,
+                            entries,
+                            ..
+                        },
+                    ..
+                } => Some((prev_log_index + 1, entries.len())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn propose(leader: &mut RaftState<MemoryStorage>) -> Vec<(u64, usize)> {
+        appends(&leader.step(Event::ClientPropose {
+            command: b"x".to_vec(),
+        }))
+    }
+
+    #[test]
+    fn a_follower_gets_one_append_at_a_time() {
+        let mut leader = make_leader("a", &["b"]);
+        leader.step(accepted(0));
+        assert_eq!(propose(&mut leader), [(1, 1)]);
+        for _ in 0..5 {
+            assert_eq!(propose(&mut leader), []);
+        }
+        // Heartbeats go on without entries, their answers start nothing.
+        assert_eq!(appends(&leader.step(Event::HeartbeatTimeout)), [(1, 0)]);
+        assert_eq!(appends(&leader.step(accepted(0))), []);
+        // The answer releases everything that has gathered, once.
+        assert_eq!(appends(&leader.step(accepted(1))), [(2, 5)]);
+        assert_eq!(appends(&leader.step(accepted(1))), []);
+        assert_eq!(appends(&leader.step(accepted(6))), []);
+        assert_eq!(propose(&mut leader), [(7, 1)]);
+    }
+
+    #[test]
+    fn a_lost_append_is_repeated_with_growing_pauses() {
+        let mut leader = make_leader("a", &["b"]);
+        leader.step(accepted(0));
+        propose(&mut leader);
+        propose(&mut leader);
+        let repeated: Vec<_> = (1..=60)
+            .filter(|_| {
+                let sent = appends(&leader.step(Event::HeartbeatTimeout));
+                assert_eq!(sent.len(), 1, "the heartbeat must not stop");
+                // Always the same range, or both answers would continue.
+                assert!(sent[0] == (1, 0) || sent[0] == (1, 1), "{sent:?}");
+                sent[0].1 > 0
+            })
+            .collect();
+        assert_eq!(repeated, [3, 6, 12, 24, 40, 56]);
+        // Once the follower is heard again there is no reason to wait.
+        assert_eq!(appends(&leader.step(accepted(0))), [(1, 1)]);
+        assert_eq!(appends(&leader.step(accepted(0))), []);
+        assert_eq!(appends(&leader.step(accepted(1))), [(2, 1)]);
+        assert_eq!(appends(&leader.step(accepted(1))), [], "the second copy");
+    }
+
+    #[test]
+    fn a_snapshot_is_not_repeated_with_every_heartbeat() {
+        let mut leader = make_leader("a", &["b", "c"]);
+        for _ in 0..4 {
+            propose(&mut leader);
+        }
+        leader.step(accepted(4));
+        let out = leader.step(Event::CompactSnapshot {
+            index: 4,
+            data: vec![7],
+        });
+        assert_eq!(out, [Output::SnapshotCompacted { index: 4 }]);
+        let c = || NodeId("c".into());
+        let is_snapshot = |o: &Output| {
+            matches!(o, Output::SendMessage { to, msg: RaftMessage::InstallSnapshot { .. } }
+                if *to == c())
+        };
+        let out = leader.step(Event::Message {
+            from: c(),
+            msg: RaftMessage::AppendEntriesConflict {
+                term: 1,
+                follower_id: c(),
+                conflict_index: 1,
+                conflict_term: None,
+                rejected_prev_index: 0,
+            },
+        });
+        // The probe of the new leader asked for index 0, so nothing changes.
+        assert!(!out.iter().any(is_snapshot));
+        let sent: Vec<_> = (1..=10)
+            .filter(|_| leader.step(Event::HeartbeatTimeout).iter().any(is_snapshot))
+            .collect();
+        assert_eq!(sent, [1, 4, 7]);
+        let out = leader.step(Event::Message {
+            from: c(),
+            msg: RaftMessage::InstallSnapshotResponse {
+                term: 1,
+                follower_id: c(),
+                success: true,
+                last_included_index: 4,
+            },
+        });
+        assert_eq!(appends(&out), [(5, 0)]);
+    }
+
+    #[test]
+    fn a_late_short_append_does_not_lower_the_commit_index() {
+        let mut follower = node("b", &["a"]);
+        let append = |prev, entries: Vec<LogEntry>| Event::Message {
+            from: NodeId("a".into()),
+            msg: RaftMessage::AppendEntries {
+                term: 1,
+                leader_id: NodeId("a".into()),
+                prev_log_index: prev,
+                prev_log_term: prev.min(1),
+                entries,
+                leader_commit: 3,
+            },
+        };
+        let entries = (1..=2)
+            .map(|index| LogEntry {
+                term: 1,
+                index,
+                command: vec![],
+            })
+            .collect();
+        follower.step(append(0, entries));
+        assert_eq!(follower.commit_index, 2);
+        follower.step(append(0, vec![]));
+        assert_eq!(follower.commit_index, 2);
+    }
+
+    /// Delivers everything between a leader and one follower. Returns the
+    /// number of messages, or fails if they never stop.
+    fn exchange(
+        leader: &mut RaftState<MemoryStorage>,
+        follower: &mut RaftState<MemoryStorage>,
+        event: Event,
+        hints: bool,
+    ) -> usize {
+        let mut queue = std::collections::VecDeque::from([(true, event)]);
+        let mut messages = 0;
+        while let Some((to_leader, event)) = queue.pop_front() {
+            let (node, from) = if to_leader {
+                (&mut *leader, "a")
+            } else {
+                (&mut *follower, "b")
+            };
+            for output in node.step(event) {
+                let Output::SendMessage { msg, .. } = output else {
+                    continue;
+                };
+                if !hints && matches!(msg, RaftMessage::AppendEntriesConflict { .. }) {
+                    continue;
+                }
+                messages += 1;
+                assert!(messages < 200, "the exchange does not end");
+                let from = NodeId(from.into());
+                queue.push_back((!to_leader, Event::Message { from, msg }));
+            }
+        }
+        messages
+    }
+
+    /// Followers without conflict hints are stepped back one by one. One that
+    /// came back without its log gets it again, in more than one append.
+    #[test]
+    fn followers_behind_the_probe_catch_up_without_extra_exchanges() {
+        for (hints, limit, entries) in [(true, 12, 300), (false, 70, 30)] {
+            let mut leader = make_leader("a", &["b"]);
+            let mut follower = node("b", &["a"]);
+            for _ in 0..entries {
+                exchange(
+                    &mut leader,
+                    &mut follower,
+                    Event::ClientPropose { command: vec![1] },
+                    hints,
+                );
+            }
+            let mut restarted = node("b", &["a"]);
+            for _ in 0..3 {
+                let sent = exchange(&mut leader, &mut restarted, Event::HeartbeatTimeout, hints);
+                assert!(sent <= limit, "{sent} messages, hints {hints}");
+            }
+            assert_eq!(restarted.storage.log(), leader.storage.log());
+        }
+    }
+
+    /// Lost, repeated and overtaking messages, restarts and compaction. The
+    /// committed logs stay equal and the cluster catches up afterwards.
+    #[test]
+    fn an_unreliable_network_neither_splits_nor_stalls_the_log() {
+        use rand::{rngs::StdRng, Rng, SeedableRng};
+        for seed in 0..60 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let names = ["a", "b", "c"];
+            let mut nodes: Vec<_> = (0..3)
+                .map(|i| {
+                    let peers: Vec<_> = names.iter().filter(|n| **n != names[i]).collect();
+                    node(names[i], &peers.into_iter().copied().collect::<Vec<_>>())
+                })
+                .collect();
+            let mut agreed = std::collections::BTreeMap::new();
+            let mut net: Vec<(u64, usize, Event)> = Vec::new();
+            let mut election = [5u64, 9, 13];
+            for now in 0..6_000u64 {
+                let calm = now > 4_000;
+                let mut events = Vec::new();
+                net.retain(|(at, to, event)| {
+                    let due = *at <= now;
+                    if due {
+                        events.push((*to, event.clone()));
+                    }
+                    !due
+                });
+                for (i, n) in nodes.iter_mut().enumerate() {
+                    if now % 10 == 0 {
+                        events.push((i, Event::HeartbeatTimeout));
+                    }
+                    if now >= election[i] {
+                        election[i] = now + rng.gen_range(60..120);
+                        events.push((i, Event::ElectionTimeout));
+                    }
+                    if n.role == Role::Leader && now % 3 == 0 && now < 5_500 {
+                        let command = now.to_be_bytes().to_vec();
+                        events.push((i, Event::ClientPropose { command }));
+                    }
+                    if rng.gen_ratio(1, 150) {
+                        let index = n.last_applied;
+                        events.push((
+                            i,
+                            Event::CompactSnapshot {
+                                index,
+                                data: vec![],
+                            },
+                        ));
+                    }
+                    if !calm && rng.gen_ratio(1, 800) {
+                        // The process restarts with what it had stored.
+                        let storage = std::mem::take(&mut n.storage);
+                        *n = RaftState::with_membership(n.id.clone(), n.genesis.clone(), storage)
+                            .unwrap();
+                    }
+                }
+                for (i, event) in events {
+                    for output in nodes[i].step(event) {
+                        match output {
+                            Output::ResetElectionTimer => {
+                                election[i] = now + rng.gen_range(60..120);
+                            }
+                            Output::ApplyCommitted { entries } => {
+                                for e in entries {
+                                    let known = agreed.entry(e.index).or_insert_with(|| e.clone());
+                                    assert_eq!(*known, e, "seed {seed}");
+                                }
+                            }
+                            Output::SendMessage { to, msg } => {
+                                let to = names.iter().position(|n| *n == to.0).unwrap();
+                                let copies = match rng.gen_range(0..10) {
+                                    0 | 1 if !calm => 0,
+                                    2 if !calm => 2,
+                                    _ => 1,
+                                };
+                                for _ in 0..copies {
+                                    let from = nodes[i].id.clone();
+                                    let msg = msg.clone();
+                                    let at = now + rng.gen_range(3..18);
+                                    net.push((at, to, Event::Message { from, msg }));
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                assert!(net.len() < 60, "seed {seed}: {} messages", net.len());
+            }
+            let last = nodes[0].storage.last_log_index();
+            assert!(last > 500, "seed {seed}: {last}");
+            for n in &nodes {
+                assert_eq!(n.last_applied, last, "seed {seed}");
+            }
+        }
     }
 
     /// A follower must reject an AppendEntries whose prev_log_index/term

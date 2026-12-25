@@ -4,6 +4,7 @@
 #   mistlib-consensus-bench/run.sh OUTPUT_DIR [JOBS] [GROUP...]
 # Simulated: large large-faults long faults heal load persist
 # Timed, on a quiet machine: scale live recover
+# ENGINES="raft bft" limits the runs to those engines.
 # Without a list, all of them run. A 1000-node run takes minutes. Finished runs
 # are kept in the target directory, so a second call with the same code goes on
 # where the first one stopped. File stores go there too.
@@ -230,12 +231,18 @@ one() {
 }
 export -f one
 
+# The runs of a group, without the engines that were not asked for.
+plan() {
+  [[ -n ${ENGINES:-} ]] || { "$1"; return; }
+  "$1" | { grep -E -- "--engine (${ENGINES// /|}) " || true; }
+}
+
 run_pool() {
   local parallel=$1 group line start=$SECONDS
   shift
   for group in "$@"; do
     mkdir -p "$PARTS/$group"
-    "$group" | sed "s/^/$group /"
+    plan "$group" | sed "s/^/$group /"
   done | xargs -r -P "$parallel" -L1 bash -c 'one "$@"' _
   for group in "$@"; do
     {
@@ -245,7 +252,7 @@ run_pool() {
         *) "$BENCH" sim --warmup-ms 500 --duration-ms 100 --header | head -1 ;;
       esac
       # Fails if a run is missing.
-      "$group" | while read -r line; do cat "$PARTS/$group/${line// /_}" || exit 1; done
+      plan "$group" | while read -r line; do cat "$PARTS/$group/${line// /_}" || exit 1; done
     } >"$out/$group.csv"
     echo "$group: $(($(wc -l <"$out/$group.csv") - 1)) runs"
   done
@@ -255,7 +262,7 @@ run_pool() {
 {
   echo
   echo "date: $(date -u +%Y-%m-%dT%H:%MZ)"
-  echo "groups: ${groups[*]}"
+  echo "groups: ${groups[*]}${ENGINES:+ (only $ENGINES)}"
   changes=$(git status --porcelain -- '*.rs' '*Cargo.*')
   echo "commit: $(git rev-parse HEAD)${changes:+ plus changes}"
   echo "source_sha256: $source"

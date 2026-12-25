@@ -69,6 +69,22 @@ The `RaftTransport` trait follows the same
   message size (`MAX_WIRE_MESSAGE_BYTES`) because it faces explicitly
   untrusted peers.
 
+### Flow control for appends (`state.rs`)
+
+The leader keeps at most one append with entries, one snapshot or one probe
+in flight per follower. The wire format has no request IDs, so completion is
+read from `match_index`.
+
+- Commands proposed meanwhile wait and go out together once the answer
+  arrives. An answer that completes nothing, such as one to a heartbeat,
+  never starts another append.
+- Heartbeats sent meanwhile carry no entries.
+- Without an answer the same range is sent again after 3 heartbeats, or
+  twice the time the last exchange took. The pause then grows up to 16
+  heartbeats. An answer after 2 silent heartbeats or more triggers it at once.
+- A follower that sends `AppendEntriesConflict` is stepped back by that
+  message alone. The plain rejection counts only for older peers.
+
 ## 3. Driver loop (`node.rs`)
 
 `RaftNode<S>` drives `RaftState<S>` from an async event loop:
