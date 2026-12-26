@@ -24,7 +24,8 @@ recover --heights 1000  --n 4  --store EMPTY_DIR
 Prints one CSV line. --header prints the column names first.
 --voters leaves the other nodes as learners (raft, bft). For bft --batch only
 limits how many commands a node takes at once, not the size of a block.
-hotstuff and bft-proto need the `hotstuff` Cargo feature, bft needs `bft`.";
+hotstuff and bft-proto need the `hotstuff` Cargo feature, bft needs `bft`, and
+raft with more than 64 learners needs `raft-eval-learners`.";
 
 struct Args(HashMap<String, String>);
 

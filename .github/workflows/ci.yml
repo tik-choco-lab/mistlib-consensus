@@ -36,6 +36,9 @@ jobs:
       - run: cargo test --workspace --locked --features hotstuff
       - run: cargo clippy --workspace --all-targets --locked --features bft -- -D warnings
       - run: cargo test --workspace --locked --features bft
+      # The raised learner limit of the evaluation. The default runs above check
+      # that it stays at 64 without the feature.
+      - run: cargo test --locked -p mistlib-consensus-core -p mistlib-consensus-bench --features raft-eval-learners
       - run: cargo clippy --workspace --all-targets --locked --all-features -- -D warnings
       - name: Check that the default build leaves both BFT engines out
         shell: bash

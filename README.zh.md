@@ -405,8 +405,8 @@ Raft 和可选的 HotStuff 引擎都是 sans-IO 的：一个不接触时钟、�
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) —— BFT 协议的比较与选型，
   以及 `bft` 引擎的设计、已验证的范围和未实现的部分（日文）
 - [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) —— Raft、HotStuff 与 `bft` 引擎在 4 至 1000 个节点上的测量对比，
-  包括故障场景与复现步骤。Raft 最多 100 个节点；超过 64 个节点时，`bft` 以加入学习者的方式测量，
-  所有节点都投票的情形则用评估用原型测量（日文）
+  包括故障场景与复现步骤。超过 64 个节点时，Raft 与 `bft` 以加入学习者的方式测量，
+  所有节点都投票的情形则用评估用原型测量。300 与 1000 个节点的 Raft 仅能在评估用构建中运行，标准上限为 64 个学习者（日文）
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) —— HotStuff 投票规则、3-chain 提交、
   安全性论证与 v1 限制
 

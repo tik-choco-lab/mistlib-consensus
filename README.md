@@ -413,8 +413,9 @@ driver that owns the timers and the event loop.
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — comparison of BFT protocols and the
   design of the `bft` engine, with what was verified and what is missing (Japanese)
 - [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft, HotStuff and the `bft` engine
-  compared from 4 to 1000 nodes, with and without faults, and how to repeat it. Raft goes up to 100
-  nodes; beyond 64, `bft` runs with learners, next to an evaluation prototype where all nodes vote
+  compared from 4 to 1000 nodes, with and without faults, and how to repeat it. Beyond 64
+  nodes, Raft and `bft` run with learners, next to an evaluation prototype where all nodes vote.
+  Raft with 300 and 1000 nodes needs an evaluation-only build; the standard limit is 64 learners
   (Japanese)
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff voting rules, the 3-chain
   commit, safety argument, and v1 limitations

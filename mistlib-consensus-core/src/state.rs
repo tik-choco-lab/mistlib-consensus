@@ -11,6 +11,13 @@ use std::sync::Arc;
 const MEMBERSHIP_PREFIX: &[u8] = b"\0mistlib-raft-membership-v1\0";
 const MAX_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_APPEND_ENTRIES: usize = 128;
+/// Learners in one membership: 64, unless the evaluation-only
+/// `raft-eval-learners` feature raises it.
+pub const MAX_LEARNERS: usize = if cfg!(feature = "raft-eval-learners") {
+    9_999
+} else {
+    64
+};
 const MAX_APPEND_BYTES: usize = 1024 * 1024;
 /// Heartbeats without an answer before entries or a snapshot are sent again.
 /// The wait doubles with every further attempt, up to the maximum, and starts
@@ -133,7 +140,7 @@ pub fn valid_membership(m: &RaftMembership) -> bool {
     }
     unique(&m.voters)
         && m.joint_voters.as_ref().is_none_or(|v| unique(v))
-        && m.learners.len() <= 64
+        && m.learners.len() <= MAX_LEARNERS
         && m.learners.iter().collect::<HashSet<_>>().len() == m.learners.len()
         && m.learners.iter().all(|id| {
             !id.0.is_empty()

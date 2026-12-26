@@ -1,0 +1,32 @@
+
+date: 2026-12-26T05:27Z
+groups: large large-faults (only raft)
+commit: 593f466d4bfb58d2db05290b068b91fef6b4c3ca plus changes
+source_sha256: 4dc871467ae7c619f6237bf7dbe004562880525a6f6d362fe95c10b443e91a21
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 39.52 22.29 11.64
+store on: ext2/ext3
+sign_ns=11909
+verify_ns=20748
+bft_cast_vote_ns=23896
+bft_verify_vote_ns=27229
+large large-faults took 67 s, 12 at a time
+
+date: 2026-12-26T05:29Z
+groups: live (only raft)
+commit: 593f466d4bfb58d2db05290b068b91fef6b4c3ca plus changes
+source_sha256: 4dc871467ae7c619f6237bf7dbe004562880525a6f6d362fe95c10b443e91a21
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 14.70 18.66 11.26
+store on: ext2/ext3
+sign_ns=12728
+verify_ns=21026
+bft_cast_vote_ns=24121
+bft_verify_vote_ns=27342
+live took 129 s, 1 at a time

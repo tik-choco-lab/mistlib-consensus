@@ -413,8 +413,8 @@ Raft も、任意の HotStuff エンジンも sans-IO です。クロックも�
   [`docs/bft-engine-design.ja.md`](docs/bft-engine-design.ja.md) — BFT 方式の比較と選定、
   `bft` エンジンの設計と、検査した範囲、未実装の項目
 - [`docs/benchmarks.ja.md`](docs/benchmarks.ja.md) — Raft、HotStuff、`bft` エンジンを 4〜1000 台で測った比較。
-  障害時の結果と再現手順を含む。Raft は 100 台まで。`bft` の 65 台以上は学習者を加えた構成で、全員が投票する
-  場合は評価用の試作で測った
+  障害時の結果と再現手順を含む。Raft と `bft` の 65 台以上は学習者を加えた構成で、全員が投票する
+  場合は評価用の試作で測った。Raft の 300 台と 1000 台は評価用のビルドだけで動き、標準の学習者の上限は 64 台
 - [`docs/hotstuff-design.md`](docs/hotstuff-design.md) — HotStuff の投票規則、3-chain コミット、
   安全性の議論、v1 の制限
 

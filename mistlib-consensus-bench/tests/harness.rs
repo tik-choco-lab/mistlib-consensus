@@ -30,6 +30,25 @@ fn raft_rejects_more_voters_than_the_core_supports() {
     assert!(run(&config(Kind::Raft, 65)).is_err());
 }
 
+/// The default build keeps the limit of the core; only the evaluation feature
+/// lets the larger clusters run.
+#[test]
+fn raft_runs_more_than_64_learners_only_for_evaluation() {
+    let cluster = |n| Config {
+        voters: 16,
+        ..config(Kind::Raft, n)
+    };
+    assert!(run(&cluster(80)).is_ok());
+    let row = run(&cluster(300));
+    if cfg!(feature = "raft-eval-learners") {
+        let row = row.unwrap();
+        assert_eq!(row.get("violations"), "0");
+        assert_eq!(row.get("progressing_nodes"), "300/300");
+    } else {
+        assert!(row.unwrap_err().contains("64 learners"));
+    }
+}
+
 /// Raft trusts its members, so one forger is enough to split the log. This
 /// also shows that the harness notices disagreement.
 #[test]

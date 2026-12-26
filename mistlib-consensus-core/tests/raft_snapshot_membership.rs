@@ -651,6 +651,19 @@ fn a_disjoint_new_majority_cannot_commit_an_uncommitted_joint_configuration() {
 }
 
 #[test]
+fn only_the_evaluation_feature_raises_the_learner_limit() {
+    let starts = |learners: usize| {
+        let mut membership = config(&["a"], &[]);
+        membership.learners = (0..learners).map(|i| id(&format!("l{i}"))).collect();
+        RaftState::with_membership(id("a"), membership, MemoryStorage::new()).is_some()
+    };
+    assert!(starts(64));
+    let raised = cfg!(feature = "raft-eval-learners");
+    assert_eq!(starts(65), raised);
+    assert_eq!(starts(984), raised);
+}
+
+#[test]
 fn invalid_snapshot_membership_is_rejected_during_restart() {
     let mut storage = MemoryStorage::new();
     let mut invalid = snapshot(1, 1);

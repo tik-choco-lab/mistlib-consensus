@@ -1,6 +1,7 @@
 //! One interface over the engines. Adapters call the unmodified sans-IO state
 //! machines and encode messages with bincode, as the transports do.
 
+use mistlib_consensus_core::state::MAX_LEARNERS;
 use mistlib_consensus_core::{
     Event, LogEntry, MemoryStorage, NodeId, Output, RaftConfig, RaftMembership, RaftMessage,
     RaftState, Role,
@@ -113,7 +114,8 @@ pub struct RaftEngine {
 }
 
 impl RaftEngine {
-    /// Voters are limited to 64 by the core, and so are learners.
+    /// Voters are limited to 64 by the core. So are learners, unless the
+    /// `raft-eval-learners` feature raises `MAX_LEARNERS`.
     pub const MAX_VOTERS: usize = 64;
 
     /// The first `voters` of `n` nodes vote, the others are learners.
@@ -704,9 +706,9 @@ impl Factory {
         match kind {
             Kind::Raft => {
                 const MAX: usize = RaftEngine::MAX_VOTERS;
-                if voters > MAX || learners > MAX {
+                if voters > MAX || learners > MAX_LEARNERS {
                     return Err(format!(
-                        "raft supports at most {MAX} voters and {MAX} learners"
+                        "raft supports at most {MAX} voters and {MAX_LEARNERS} learners"
                     ));
                 }
             }

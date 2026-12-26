@@ -15,7 +15,7 @@ shift $(($# < 2 ? $# : 2))
 groups=("$@")
 ((${#groups[@]})) || groups=(large large-faults long faults heal load persist scale live recover)
 cd "$(dirname "$0")/.."
-cargo build --release --locked -p mistlib-consensus-bench --features hotstuff,bft
+cargo build --release --locked -p mistlib-consensus-bench --features hotstuff,bft,raft-eval-learners
 export BENCH=${CARGO_TARGET_DIR:-target}/release/mistlib-consensus-bench
 # Identifies the measured code even if it was not committed yet.
 source=$(git ls-files -co --exclude-standard -- '*.rs' '*Cargo.toml' Cargo.lock rust-toolchain.toml |
@@ -48,12 +48,20 @@ load() {
   done
 }
 
-# Raft and bft stop at 64 voters. Beyond that they run with learners, and the
+# Raft and bft stop at 64 voters. Beyond that they run with learners, for Raft
+# only up to 64 without the raft-eval-learners feature, and the
 # prototype shows what voting by everyone would cost. Longest runs first.
 large() {
   local load e
   echo "sim --engine bft-proto --n 1000 --rate 10 --warmup-ms 1000 --duration-ms 2000"
   echo "sim --engine bft-proto --n 1000 --window 256 --duration-ms 5000"
+  for load in "--window 256" "--rate 10"; do
+    echo "sim --engine raft --n 1000 --voters 16 $load --duration-ms 5000 --uplink-mbps 0"
+  done
+  # Raft elects leaders again and again here, so few commands get through. As
+  # long as HotStuff below.
+  echo "sim --engine raft --n 1000 --voters 16 --window 256 --duration-ms 120000"
+  echo "sim --engine raft --n 300 --voters 16 --window 256 --duration-ms 60000"
   for load in "--rate 10" "--window 256"; do
     echo "sim --engine hotstuff --n 1000 $load --duration-ms 2000 --uplink-mbps 0"
     echo "sim --engine hotstuff --n 1000 $load --duration-ms 120000"
@@ -71,6 +79,11 @@ large() {
     echo "sim --engine bft --n 100 --voters 16 $load"
     echo "sim --engine raft --n 100 --voters 64 $load"
     echo "sim --engine raft --n 80 --voters 16 $load"
+    echo "sim --engine raft --n 100 --voters 16 $load"
+    echo "sim --engine raft --n 100 --voters 16 $load --uplink-mbps 0"
+    echo "sim --engine raft --n 300 --voters 16 $load"
+    echo "sim --engine raft --n 300 --voters 16 $load --uplink-mbps 0"
+    echo "sim --engine raft --n 1000 --voters 16 $load --duration-ms 5000"
   done
 }
 
@@ -91,6 +104,8 @@ large-faults() {
     duration=$((n == 1000 ? 13000 : 28000))
     for fault in crash-leader restart "crash --spread" "equivocate --spread"; do
       echo "sim --engine bft --n $n --voters 16 --rate 10 --fault $fault --duration-ms $duration"
+      [[ $fault == equivocate* ]] && continue
+      echo "sim --engine raft --n $n --voters 16 --rate 10 --fault $fault --duration-ms $duration"
     done
   done
   for e in bft-proto hotstuff; do
@@ -187,13 +202,9 @@ live() {
   local n e extra window
   for n in $small 100 300 1000; do
     for e in $engines bft-proto; do
-      if ((n > 64)); then
-        [[ $e == raft ]] && continue
-      elif [[ $e == bft-proto ]]; then
-        continue
-      fi
+      ((n <= 64)) && [[ $e == bft-proto ]] && continue
       extra=
-      [[ $n -gt 64 && $e == bft ]] && extra=" --voters 16"
+      [[ $n -gt 64 && ($e == bft || $e == raft) ]] && extra=" --voters 16"
       for window in 1 256; do
         echo "live --engine $e --n $n$extra --window $window --duration-ms 5000"
         if [[ $e == bft && $n -le 31 ]]; then

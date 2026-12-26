@@ -19,6 +19,9 @@ bft = [
     "mistlib-consensus-native?/bft",
     "dep:tokio",
 ]
+# Lets Raft run with more than 64 learners. The limit of the core crate stays
+# as it is without this.
+raft-eval-learners = ["mistlib-consensus-core/raft-eval-learners"]
 
 [dependencies]
 mistlib-consensus-core = { path = "../mistlib-consensus-core" }
