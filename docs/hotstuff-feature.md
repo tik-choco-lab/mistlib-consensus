@@ -58,8 +58,41 @@ cargo test --workspace --locked --features hotstuff
 cargo check -p mistlib-consensus-wasm --target wasm32-unknown-unknown --locked --features hotstuff
 ```
 
-CI runs both sets, and also fails if `ed25519-dalek` enters the default
-dependency tree of any of the three crates.
+CI runs both sets and checks the default dependency trees of all four crates
+(core, native, wasm and bench) on both `x86_64-unknown-linux-gnu` and
+`wasm32-unknown-unknown`. It fails if any tree includes `ed25519-dalek`.
+
+## Default build verification at `e822c66`
+
+**2/2 builds passed.** Both default builds excluded the HotStuff engine.
+At the time of the check, `main` still compiled HotStuff by default.
+
+| Build | Default dependency tree | Release artifacts |
+| --- | --- | --- |
+| Native | No `hotstuff` feature or `ed25519-dalek` | The core `.d` file listed no sources under `src/hotstuff/`, and the core `.rlib` contained no HotStuff implementation. |
+| WASM | No `hotstuff` feature or `ed25519-dalek` | The wasm32 core `.d` and `.rlib` showed the same exclusions. The web package exposed only Raft. |
+
+To reproduce from the workspace root, use a fresh Cargo target directory
+and leave the default features unchanged.
+
+```sh
+export CARGO_TARGET_DIR="$(mktemp -d)"
+cargo tree --locked -p mistlib-consensus-native -e normal,features
+cargo build --locked --release -p mistlib-consensus-native
+cargo tree --locked -p mistlib-consensus-wasm --target wasm32-unknown-unknown -e normal,features
+(cd mistlib-consensus-wasm && wasm-pack build --target web --release -- --locked)
+```
+
+Check the source paths in `mistlib_consensus_core-*.d` and the module names
+in `libmistlib_consensus_core-*.rlib` under `release/deps` and
+`wasm32-unknown-unknown/release/deps` in the target directory. For comparison,
+repeat in a fresh directory with `--features hotstuff` passed to Cargo.
+The final `.wasm` alone cannot distinguish the builds because the Raft-only
+web API leaves HotStuff functions unused even with the feature enabled.
+
+The word `HotStuff` remains in the `RaftError::MessageDecode` error message
+about a possible consensus-mode mismatch. A string match alone therefore
+does not show that the engine was compiled.
 
 ## Migrating
 
