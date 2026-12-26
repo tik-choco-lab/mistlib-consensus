@@ -67,6 +67,50 @@ fn a_silent_leader_costs_one_round() {
 }
 
 #[test]
+fn five_consecutive_stopped_proposers_delay_the_next_commit() {
+    let mut world = World::new(16, 0, 0, Behavior::Silent, 16);
+    // Isolate timer waits from message latency.
+    world.network = Network {
+        min_delay: 0,
+        max_delay: 0,
+        ..Network::GOOD
+    };
+
+    let first = world.submit(0, b"before");
+    world.run_until(5000, "first commit", |w| w.everyone_decided(&[first]));
+    let before = world.now;
+
+    // Rotation follows validator IDs, not simulation node indices.
+    let proposer = |round| {
+        let id = world.genesis.validators().proposer(2, round);
+        world.nodes.iter().position(|n| n.key.id() == id).unwrap()
+    };
+    let submitter = proposer(5);
+    let stopped: Vec<_> = (0..5).map(proposer).collect();
+    for i in stopped {
+        world.crash(i);
+    }
+    let live: Vec<_> = (0..16)
+        .filter(|&i| world.nodes[i].engine.is_some())
+        .collect();
+    assert_eq!(live.len(), 11);
+
+    let second = world.submit(submitter, b"after");
+    world.run_until(60_000, "second commit", |w| {
+        live.iter().all(|&i| w.has_decided(i, &[second]))
+    });
+    let gap_ms = world.now - before;
+    let expected = [world.chain[&1], world.chain[&2]];
+    for i in live {
+        assert_eq!(world.nodes[i].decided, expected, "node {i}");
+    }
+    // A nil prevote quorum immediately triggers nil precommits. Only the
+    // proposal and precommit timers expire in each of rounds 0 through 4.
+    // The next proposer commits in round 5 without waiting for a timer.
+    assert_eq!(gap_ms, 3_000 + 4_500 + 6_000 + 7_500 + 9_000);
+}
+
+#[test]
 fn faulty_validators_neither_split_nor_stop_the_cluster() {
     for_seeds(0..6, |seed| {
         for (n, f) in [(4, 1), (5, 1), (6, 1), (7, 2)] {
