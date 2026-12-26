@@ -25,7 +25,7 @@ native, so the same consensus runs in a browser tab and on a server.
 | If your peers… | Start with |
 | --- | --- |
 | May crash but otherwise follow the protocol | [Raft quickstart](#raft-quickstart) |
-| May break the protocol, for example by sending conflicting votes | The standard build does not cover this case. An experimental [BFT engine](#bft-quickstart) is available as an opt-in feature. |
+| May break the protocol, for example by sending conflicting votes | The standard build does not cover this case. Evaluate the optional [`bft` engine](#bft-quickstart). It is experimental and unaudited. |
 
 ## When do you need an ordered log?
 
@@ -87,7 +87,8 @@ Start the app-owned `listStatus` at `loading`. Set it to `ready` once the app ha
 ## Choose a consensus mode
 
 - **Use Raft** (`ConsensusMode::Trusted`) to build your app. It is the only engine in the standard build. It assumes your peers follow the protocol, though some may crash or go offline.
-- **Enable HotStuff** (`ConsensusMode::Untrusted`) only to compare engines or study behavior with malicious peers. It needs the `hotstuff` Cargo feature, which is off by default. See [what the feature changes](docs/hotstuff-feature.md).
+- For untrusted peers, evaluate the separate [`bft` engine](#bft-quickstart). It is experimental, unaudited and off by default.
+- **HotStuff is for comparison only.** Despite its name, `ConsensusMode::Untrusted` selects HotStuff. It requires the [`hotstuff` feature](docs/hotstuff-feature.md).
 
 > [!WARNING]
 > Experimental and not security-audited. Read [Status](#status) before relying on it.
@@ -178,9 +179,11 @@ The [example](mistlib-consensus-core/examples/bft_first_commit.rs) runs three of
 
 <a name="hotstuff-quickstart"></a>
 
-## Optional: try the HotStuff engine
+## Compare engines with HotStuff
 
 HotStuff is not part of the standard build. The commands and code in this section need the `hotstuff` feature.
+
+In the simulations, [one of four validators going offline](docs/benchmarks.ja.md#42-許容数の停止が続くとき) stopped commits. After [all validators restarted together](docs/benchmarks.ja.md#44-切断分断再起動からの復旧), commits sometimes failed to resume before the 28-second run ended.
 
 Run this from the repository root to see four in-memory validators apply the same command.
 
@@ -216,7 +219,7 @@ For a pending-state example, include an app-generated action ID in the encoded `
 | Mode | Fault model | Engine | Availability |
 | --- | --- | --- | --- |
 | `ConsensusMode::Trusted` | crash faults (CFT), tolerates `f = floor((n-1)/2)` | Raft | standard build |
-| `ConsensusMode::Untrusted` | Byzantine faults (BFT), tolerates `f = floor((n-1)/3)` | chained HotStuff | `hotstuff` feature |
+| `ConsensusMode::Untrusted` | Byzantine faults (BFT), tolerates `f = floor((n-1)/3)` | chained HotStuff (comparison only) | `hotstuff` feature |
 
 See the [consensus glossary](#consensus-glossary) for terms used in the table and quickstarts.
 
@@ -291,7 +294,7 @@ use mistlib_consensus_core::hotstuff::{
     Ed25519Crypto, HotStuffNode, MemoryBlockStore, PacemakerConfig,
 };
 
-// Untrusted mesh — chained HotStuff with Ed25519 quorum certificates.
+// Compare chained HotStuff with Ed25519 quorum certificates.
 // You supply the signing key and the validator public-key registry;
 // distributing those keys is out of scope for this library.
 let hs = HotStuffNode::new(
@@ -329,7 +332,7 @@ while let Some(cmd) = committed.recv().await {
 
 `sequence` is gapless and starts at 1, in both modes.
 
-With the `hotstuff` feature, `NoopCrypto` serves tests and semi-trusted meshes. It disables
+With the `hotstuff` feature, `NoopCrypto` serves comparison tests. It disables
 signature checking while keeping HotStuff's deterministic leader rotation. It makes the engine non-Byzantine-tolerant — do not
 reach for it to silence a key-distribution problem.
 

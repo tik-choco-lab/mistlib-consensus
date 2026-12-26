@@ -1,9 +1,19 @@
 # The `hotstuff` Cargo feature
 
 Since 2026-12-23 the standard build and standard artifacts contain Raft only.
-The chained HotStuff engine stays in this repository for comparison and
-evaluation, behind a Cargo feature named `hotstuff` that is off by default.
+We keep chained HotStuff and its current commit rule **for comparison only**.
+The optional `hotstuff` feature exposes it as `ConsensusMode::Untrusted`.
 The Raft API, wire format and timing defaults are unchanged.
+
+For untrusted peers, evaluate the separate [`bft` engine](../README.md#bft-quickstart).
+It is experimental, unaudited and off by default. Both engines have
+[open patent questions](benchmarks.ja.md#8-残る特許リスク).
+
+In simulations, HotStuff needed four consecutive live leaders to commit.
+With [one of four validators offline](benchmarks.ja.md#42-許容数の停止が続くとき),
+commits stopped. In a separate [simultaneous restart test](benchmarks.ja.md#44-切断分断再起動からの復旧),
+all ten validators restarted together. In two of five runs, they failed to
+commit a new command on all ten nodes before the 28-second run ended.
 
 The patent research in [hotstuff-patents.ja.md](hotstuff-patents.ja.md)
 (Japanese) suggested separating the engine at the build and distribution level.

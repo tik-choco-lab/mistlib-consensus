@@ -24,7 +24,7 @@
 | 节点可能出现的故障 | 入门示例 |
 | --- | --- |
 | 可能崩溃，但在正常运行时遵循协议 | [Raft 快速入门](#raft-quickstart) |
-| 可能违反协议，例如发送相互矛盾的投票 | 标准构建不支持这种情况。实验性的 [BFT 引擎](#bft-quickstart)以可选 feature 的形式提供。 |
+| 可能违反协议，例如发送相互矛盾的投票 | 标准构建不支持这种情况。可评估可选的 [`bft` 引擎](#bft-quickstart)，该引擎仍处于实验阶段，未经审计。 |
 
 ## 什么时候需要有序日志？
 
@@ -86,7 +86,8 @@ cargo run --offline --locked -p mistlib-consensus-core --example shared_list_ret
 ## 如何选择共识模式
 
 - 开发应用时请使用 **Raft**（`ConsensusMode::Trusted`）。它是标准构建中唯一的引擎，前提是对等节点遵循协议，但允许部分节点崩溃或离线。
-- 只有在比较引擎，或研究存在恶意节点时的行为时，才启用 **HotStuff**（`ConsensusMode::Untrusted`）。它需要默认关闭的 Cargo feature `hotstuff`。详见[该 feature 的影响](docs/hotstuff-feature.md)。
+- 如果对等节点不可信，请评估独立的 [`bft` 引擎](#bft-quickstart)。该引擎仍处于实验阶段，未经审计，默认关闭。
+- **HotStuff 仅用于对比评估。** `ConsensusMode::Untrusted` 选择的是 HotStuff，需要启用 [`hotstuff` feature](docs/hotstuff-feature.md)。
 
 > [!WARNING]
 > 本项目属实验性质，未经过安全审计。在依赖它之前，请先阅读[状态](#状态)。
@@ -177,9 +178,11 @@ cargo run --offline --locked -p mistlib-consensus-core --features bft --example 
 
 <a name="hotstuff-quickstart"></a>
 
-## 可选：试用 HotStuff 引擎
+## 试用 HotStuff 进行对比评估
 
 HotStuff 不包含在标准构建中。本节的命令和代码需要启用 `hotstuff` feature。
+
+在模拟中，[4 个验证者中有 1 个停机](docs/benchmarks.ja.md#42-許容数の停止が続くとき)就会导致提交停止。[所有验证者同时重启](docs/benchmarks.ja.md#44-切断分断再起動からの復旧)后，有时直到 28 秒的测量结束也未恢复提交。
 
 在仓库根目录运行以下命令，即可看到四个内存验证者应用同一条命令。
 
@@ -215,7 +218,7 @@ cargo run --offline --locked -p mistlib-consensus-core --features hotstuff --exa
 | 模式 | 故障模型 | 引擎 | 可用条件 |
 | --- | --- | --- | --- |
 | `ConsensusMode::Trusted` | 崩溃故障 (CFT)，容忍 `f = floor((n-1)/2)` | Raft | 标准构建 |
-| `ConsensusMode::Untrusted` | 拜占庭故障 (BFT)，容忍 `f = floor((n-1)/3)` | chained HotStuff | `hotstuff` feature |
+| `ConsensusMode::Untrusted` | 拜占庭故障 (BFT)，容忍 `f = floor((n-1)/3)` | 仅用于对比评估的 chained HotStuff | `hotstuff` feature |
 
 表格和快速入门中的术语见[共识术语表](#共识术语表)。
 
@@ -287,7 +290,7 @@ use mistlib_consensus_core::hotstuff::{
     Ed25519Crypto, HotStuffNode, MemoryBlockStore, PacemakerConfig,
 };
 
-// 不可信网格 —— 带 Ed25519 法定人数证书的 chained HotStuff。
+// 仅用于对比评估的 chained HotStuff (Ed25519)
 // 签名密钥与验证者公钥注册表由调用方提供；
 // 密钥分发不在本库范围内。
 let hs = HotStuffNode::new(
@@ -325,7 +328,7 @@ while let Some(cmd) = committed.recv().await {
 
 在两种模式下，`sequence` 都从 1 开始且没有空洞。
 
-启用 `hotstuff` feature 后，测试或半可信网格可以使用 `NoopCrypto`。它在保留 HotStuff
+启用 `hotstuff` feature 后，可在对比测试中使用 `NoopCrypto`。它在保留 HotStuff
 确定性领导者轮换的同时关闭签名校验，但会让引擎失去拜占庭容错能力 —— 不要用它来掩盖密钥分发上的问题。
 
 ## 配置

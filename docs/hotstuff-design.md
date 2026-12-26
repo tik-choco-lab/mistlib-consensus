@@ -1,8 +1,8 @@
 # HotStuff / Consensus-Mode Design
 
-> HotStuff is compiled only with the `hotstuff` Cargo feature, which is off by
-> default. This document describes a build with the feature enabled. See
-> [hotstuff-feature.md](hotstuff-feature.md).
+> HotStuff is for [comparison only](hotstuff-feature.md). This design assumes
+> the optional `hotstuff` feature is enabled. For untrusted peers, see the
+> separate [experimental, unaudited `bft` engine](../README.md#bft-quickstart).
 
 Goal: `mistlib-consensus` supports two consensus modes selected at node
 construction time:
@@ -10,7 +10,7 @@ construction time:
 | Mode | Fault model | Engine | Use case |
 |------|-------------|--------|----------|
 | `ConsensusMode::Trusted` | crash faults (CFT) | existing Raft | trusted P2P mesh |
-| `ConsensusMode::Untrusted` | Byzantine faults (BFT), f = (n-1)/3 | chained HotStuff | untrusted P2P mesh |
+| `ConsensusMode::Untrusted` | Byzantine faults (BFT), f = (n-1)/3 | chained HotStuff | engine comparisons only |
 
 The existing Raft modules are **not modified** except for additive error
 variants. HotStuff lives in `mistlib-consensus-core/src/hotstuff/` and
@@ -230,7 +230,7 @@ pub trait CryptoProvider: HostSendSync {
     fn verify(&self, signer: &NodeId, digest: &[u8; 32], sig: &[u8]) -> bool;
 }
 ```
-- `NoopCrypto`: sign → `vec![]`, verify → `true`. For tests / semi-trusted.
+- `NoopCrypto`: sign → `vec![]`, verify → `true`. For comparison tests only.
 - `Ed25519Crypto`: `ed25519-dalek` SigningKey + `HashMap<NodeId, VerifyingKey>`
   registry supplied by the caller (key distribution out of scope).
 - Digests are domain-separated: `vote_digest = sha256("mistlib-hs-vote" ‖ view_le ‖ hash)`,

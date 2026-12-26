@@ -25,7 +25,7 @@ P2P メッシュでは各ノードが世界の複製を持ち、複製はやが�
 | ピアに想定される障害 | 最初に試す例 |
 | --- | --- |
 | クラッシュすることはあっても、それ以外はプロトコルに従う | [Raft のクイックスタート](#raft-quickstart) |
-| 矛盾する投票を送るなど、プロトコルに違反することがある | 標準ビルドは対応していません。実験的な [BFT エンジン](#bft-quickstart)を、追加の feature として用意しています。 |
+| 矛盾する投票を送るなど、プロトコルに違反することがある | 標準ビルドは対応していません。実験的で未監査の [`bft` エンジン](#bft-quickstart)を検討してください。 |
 
 ## 順序付きログが必要になるのはいつか
 
@@ -87,7 +87,8 @@ cargo run --offline --locked -p mistlib-consensus-core --example shared_list_ret
 ## 合意モードの選び方
 
 - アプリの開発には **Raft**（`ConsensusMode::Trusted`）を使います。標準ビルドに含まれる唯一のエンジンです。ピアがプロトコルに従うことを前提とし、一部のクラッシュやオフラインには耐えられます。
-- エンジンの比較や、悪意のあるピアがいる場合の動作の研究には、**HotStuff**（`ConsensusMode::Untrusted`）を有効にできます。既定で無効の Cargo feature `hotstuff` が必要です。詳しくは [feature で変わる内容](docs/hotstuff-feature.md)を参照してください。
+- 信頼できないピアがいる場合は、別の [`bft` エンジン](#bft-quickstart)を検討してください。実験的で未監査のため、既定では無効です。
+- **HotStuff は比較評価専用です。** `ConsensusMode::Untrusted` が選ぶのは HotStuff です。利用には [`hotstuff` feature](docs/hotstuff-feature.md) が必要です。
 
 > [!WARNING]
 > 実験的な実装であり、セキュリティ監査を受けていません。依存する前に
@@ -179,9 +180,11 @@ cargo run --offline --locked -p mistlib-consensus-core --features bft --example 
 
 <a name="hotstuff-quickstart"></a>
 
-## 任意：HotStuff エンジンを試す
+## 比較評価用に HotStuff を試す
 
 HotStuff は標準ビルドに含まれません。この節のコマンドとコードには `hotstuff` feature が必要です。
+
+シミュレーションでは、[4 台のうち 1 台が停止すると確定が止まりました](docs/benchmarks.ja.md#42-許容数の停止が続くとき)。[全台を同時に再起動した場合](docs/benchmarks.ja.md#44-切断分断再起動からの復旧)も、28 秒の計測が終わるまで確定が再開しないことがありました。
 
 リポジトリのルートから次のコマンドを実行すると、メモリ内の 4 台のバリデータが同じコマンドを適用する様子を確認できます。
 
@@ -217,7 +220,7 @@ cargo run --offline --locked -p mistlib-consensus-core --features hotstuff --exa
 | モード | 障害モデル | エンジン | 利用条件 |
 | --- | --- | --- | --- |
 | `ConsensusMode::Trusted` | クラッシュ障害 (CFT)、`f = floor((n-1)/2)` まで許容 | Raft | 標準ビルド |
-| `ConsensusMode::Untrusted` | ビザンチン障害 (BFT)、`f = floor((n-1)/3)` まで許容 | chained HotStuff | `hotstuff` feature |
+| `ConsensusMode::Untrusted` | ビザンチン障害 (BFT)、`f = floor((n-1)/3)` まで許容 | 比較評価専用の chained HotStuff | `hotstuff` feature |
 
 表やクイックスタートに出てくる用語は[合意用語集](#合意用語集)を参照してください。
 
@@ -291,7 +294,7 @@ use mistlib_consensus_core::hotstuff::{
     Ed25519Crypto, HotStuffNode, MemoryBlockStore, PacemakerConfig,
 };
 
-// 信頼できないメッシュ — Ed25519 quorum certificate 付き chained HotStuff。
+// 比較評価専用の chained HotStuff (Ed25519)
 // 署名鍵と validator 公開鍵レジストリは呼び出し側が用意します。
 // 鍵の配布はこのライブラリの範囲外です。
 let hs = HotStuffNode::new(
@@ -329,7 +332,7 @@ while let Some(cmd) = committed.recv().await {
 
 `sequence` はどちらのモードでも 1 から始まる連番で、欠番はありません。
 
-`hotstuff` feature では、テストや準信頼メッシュ向けに `NoopCrypto` も使えます。HotStuff の
+`hotstuff` feature では、比較試験で `NoopCrypto` も使えます。HotStuff の
 決定的なリーダーローテーションを保ったまま署名検証を無効化します。エンジンをビザンチン耐性のないものにするので、鍵配布の
 問題を黙らせる目的で使わないでください。
 
