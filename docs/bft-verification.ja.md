@@ -55,6 +55,24 @@ CI は `deep` と `faults` を実行しない。
 
 秒数は仮想の時計での値で、実機の性能ではない。
 
+### 停止した提案者が連続する場合
+
+2026-12-27 にコミット `391304b` で追加の試験
+`five_consecutive_stopped_proposers_delay_the_next_commit` を実行し、成功した。上の `bft.log` には含まれない。
+
+| 項目 | 結果 |
+| --- | --- |
+| 条件 | 16 台中、輪番で連続する 5 台が停止。timeout は既定値、通信の遅延は 0 |
+| 確定が途切れた時間 | 仮想の時計で 30,000 ms（3,000 + 4,500 + 6,000 + 7,500 + 9,000） |
+| 稼働する 11 台の確定履歴 | すべて一致 |
+
+```sh
+cargo test --locked -p mistlib-consensus-core --features bft --test bft_sim five_consecutive
+```
+
+`bft` は既定で無効なので、`cargo test --workspace --locked` ではこの試験は動かない。
+CI は `--features bft` を付けた全試験で実行する。
+
 ## わざと入れた誤り
 
 `mistlib-consensus-core/bft-verify/faults` のパッチを、ソースの写しに 1 つずつ当てた。パッチを
