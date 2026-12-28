@@ -85,6 +85,32 @@ read from `match_index`.
 - A follower that sends `AppendEntriesConflict` is stepped back by that
   message alone. The plain rejection counts only for older peers.
 
+### Entries left by an earlier leader (`state.rs`)
+
+A leader may only count replicas for entries of its own term, so commands of
+an earlier term would wait for the next proposal. A new leader whose log goes
+beyond its commit index therefore appends one entry of its own, and everything
+before it commits with it.
+
+- The entry repeats the current membership. It uses the existing membership
+  format, so peers without this change replicate it and also keep it from the
+  application. Only versions from before replicated membership would not.
+- It never appears in `ApplyCommitted`, but it takes a log index, so the
+  indices of commands can skip a number. It may cause a `MembershipChanged`
+  that changes nothing.
+- Until it commits, membership changes are rejected, as for any uncommitted
+  membership entry. Callers retry.
+- Only the leader has to be updated for this to work. An older leader still
+  waits for the next proposal.
+- The entry lists every member. If sending it to all of them takes more than
+  16 KiB, the leader first waits 10 heartbeats for a proposal, which makes the
+  entry unnecessary. Then it sends about 16 KiB per heartbeat, voters first, so
+  that heartbeats are not delayed beyond the election timeout.
+- With more than 64 learners, which only the `raft-eval-learners` feature
+  allows, it is left out and inherited commands wait for the next proposal.
+- Nothing is added when the whole log is known to be committed, such as in the
+  first election of a new cluster.
+
 ## 3. Driver loop (`node.rs`)
 
 `RaftNode<S>` drives `RaftState<S>` from an async event loop:

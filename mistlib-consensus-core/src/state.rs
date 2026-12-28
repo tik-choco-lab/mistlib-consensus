@@ -11,14 +11,21 @@ use std::sync::Arc;
 const MEMBERSHIP_PREFIX: &[u8] = b"\0mistlib-raft-membership-v1\0";
 const MAX_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_APPEND_ENTRIES: usize = 128;
+const STANDARD_LEARNERS: usize = 64;
 /// Learners in one membership: 64, unless the evaluation-only
 /// `raft-eval-learners` feature raises it.
 pub const MAX_LEARNERS: usize = if cfg!(feature = "raft-eval-learners") {
     9_999
 } else {
-    64
+    STANDARD_LEARNERS
 };
 const MAX_APPEND_BYTES: usize = 1024 * 1024;
+/// Bytes of the entry a new leader adds that are sent at once and then with
+/// each heartbeat. It lists every member, so sending it to everyone in a large
+/// cluster could delay heartbeats beyond the election timeout.
+const TERM_START_BYTES: usize = 16 * 1024;
+/// Heartbeats a new leader waits for a proposal if the entry exceeds that.
+const TERM_START_TICKS: u32 = 10;
 /// Heartbeats without an answer before entries or a snapshot are sent again.
 /// The wait doubles with every further attempt, up to the maximum, and starts
 /// at twice the time the last exchange took.
@@ -67,6 +74,8 @@ pub enum Event {
     },
 }
 
+/// `MembershipChanged` reports every committed membership entry. A new leader
+/// may repeat the current membership, so nothing may have changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Output {
     SendMessage { to: NodeId, msg: RaftMessage },
@@ -128,6 +137,11 @@ pub struct RaftState<S: RaftStorage> {
     match_index: HashMap<NodeId, u64>,
     acknowledged: HashSet<NodeId>,
     flows: HashMap<NodeId, Flow>,
+    /// Peers that do not get the log from `term_start` on yet, next one last.
+    held_back: Vec<NodeId>,
+    term_start: u64,
+    /// Heartbeats until the entry is added, if that was put off.
+    term_start_ticks: u32,
     ephemeral: bool,
 }
 
@@ -220,6 +234,9 @@ impl<S: RaftStorage> RaftState<S> {
             match_index: HashMap::new(),
             acknowledged: HashSet::new(),
             flows: HashMap::new(),
+            held_back: Vec::new(),
+            term_start: 0,
+            term_start_ticks: 0,
             ephemeral: false,
         };
         state.refresh_membership();
@@ -284,6 +301,7 @@ impl<S: RaftStorage> RaftState<S> {
         self.match_index.retain(|p, _| peers.contains(p));
         self.acknowledged.retain(|p| peers.contains(p));
         self.flows.retain(|p, _| peers.contains(p));
+        self.held_back.retain(|p| peers.contains(p));
         for peer in &peers {
             self.next_index.entry(peer.clone()).or_insert(1);
             self.match_index.entry(peer.clone()).or_insert(0);
@@ -322,6 +340,7 @@ impl<S: RaftStorage> RaftState<S> {
         self.match_index.clear();
         self.acknowledged.clear();
         self.flows.clear();
+        self.held_back.clear();
         if was_leader {
             out.push(Output::BecameFollower);
         }
@@ -371,18 +390,84 @@ impl<S: RaftStorage> RaftState<S> {
         }
         out.push(Output::BecameLeader);
         out.push(Output::ResetHeartbeatTimer);
+        self.held_back.clear();
+        self.term_start_ticks = 0;
+        self.append_term_start(true);
         self.send_append_entries_to_all(out);
+        self.advance_leader_commit_index(out);
         self.finish_joint_if_committed(out);
     }
 
+    /// A leader can only commit entries of earlier terms together with one of
+    /// its own, so it adds one if it may have inherited uncommitted entries.
+    /// Repeating the current membership changes nothing, and followers of any
+    /// version that knows membership entries keep it from the application.
+    ///
+    /// The entry lists every member. If sending it to all of them is much, a
+    /// proposal may still come first and make it unnecessary. With the many
+    /// learners that only the evaluation feature allows, it would take too
+    /// long to reach them all, so there the next proposal has to do.
+    fn append_term_start(&mut self, may_wait: bool) {
+        let last = self.storage.last_log_index();
+        if last <= self.commit_index
+            || self.storage.last_log_term() == self.current_term()
+            || self.membership.learners.len() > STANDARD_LEARNERS
+        {
+            return;
+        }
+        let command = membership_command(&self.membership);
+        if may_wait && command.len() * self.peers.len() > TERM_START_BYTES {
+            self.term_start_ticks = TERM_START_TICKS;
+            return;
+        }
+        let entry = LogEntry {
+            term: self.current_term(),
+            index: last + 1,
+            command,
+        };
+        self.storage.append_entries(last + 1, vec![entry]);
+        self.term_start = last + 1;
+        self.held_back = self.peers.iter().cloned().collect();
+        // Voters go first, since they decide when it is committed.
+        let membership = &self.membership;
+        self.held_back
+            .sort_by_cached_key(|p| !membership.learners.contains(p));
+        self.release_held_back();
+    }
+
+    /// Lets the next peers have the log from `term_start` on.
+    fn release_held_back(&mut self) {
+        if self.held_back.is_empty() {
+            return;
+        }
+        let size = self
+            .storage
+            .entries_range(self.term_start, 1, usize::MAX)
+            .first()
+            .map_or(1, |e| e.command.len().max(1));
+        let count = (TERM_START_BYTES / size).max(1);
+        let rest = self.held_back.len().saturating_sub(count);
+        self.held_back.truncate(rest);
+    }
+
+    /// The last index that may be sent to `peer` now.
+    fn send_limit(&self, peer: &NodeId) -> u64 {
+        if self.held_back.contains(peer) {
+            self.term_start - 1
+        } else {
+            self.storage.last_log_index()
+        }
+    }
+
     /// Sends what is new to every follower that has nothing in flight. The
-    /// others get it once they answer. A new leader's empty probe counts too,
-    /// so that entries go out only where the logs are known to match.
+    /// others get it once they answer. A new leader's first append counts too,
+    /// so that further entries go out only where the logs are known to match.
     fn send_append_entries_to_all(&mut self, out: &mut Vec<Output>) {
         let idle: Vec<_> = self
             .peers
             .iter()
             .filter(|p| self.flows.get(p).is_none_or(|f| f.in_flight.is_none()))
+            .filter(|p| !self.held_back.contains(p))
             .cloned()
             .collect();
         for peer in idle {
@@ -394,13 +479,20 @@ impl<S: RaftStorage> RaftState<S> {
     fn send_pending(&mut self, peer: &NodeId, out: &mut Vec<Output>) {
         let idle = self.flows.get(peer).is_none_or(|f| f.in_flight.is_none());
         let next = self.next_index.get(peer).copied();
-        if idle && next.is_some_and(|n| n <= self.storage.last_log_index()) {
+        if idle && next.is_some_and(|n| n <= self.send_limit(peer)) {
             self.start_exchange(peer, out);
         }
     }
 
     fn heartbeat(&mut self, out: &mut Vec<Output>) {
         let compacted = self.storage.snapshot().map_or(0, |s| s.last_included_index);
+        self.release_held_back();
+        if self.term_start_ticks > 0 {
+            self.term_start_ticks -= 1;
+            if self.term_start_ticks == 0 {
+                self.append_term_start(false);
+            }
+        }
         for peer in self.peers.clone() {
             let next = self.next_index.get(&peer).copied().unwrap_or(1);
             let flow = self.flows.entry(peer.clone()).or_default();
@@ -528,6 +620,7 @@ impl<S: RaftStorage> RaftState<S> {
         let mut entries = self
             .storage
             .entries_range(next, MAX_APPEND_ENTRIES, MAX_APPEND_BYTES);
+        let last = last.min(self.send_limit(peer));
         entries.retain(|e| e.index <= last);
         Output::SendMessage {
             to: peer.clone(),
@@ -1886,6 +1979,7 @@ mod tests {
                             }
                             Output::ApplyCommitted { entries } => {
                                 for e in entries {
+                                    assert!(decode_membership(&e.command).is_none());
                                     let known = agreed.entry(e.index).or_insert_with(|| e.clone());
                                     assert_eq!(*known, e, "seed {seed}");
                                 }
@@ -1916,6 +2010,202 @@ mod tests {
                 assert_eq!(n.last_applied, last, "seed {seed}");
             }
         }
+    }
+
+    /// The old leader replicated two commands but stopped before anyone
+    /// learned that they were committed. Nothing is proposed afterwards.
+    #[test]
+    fn a_new_leader_commits_inherited_commands_without_a_proposal() {
+        let inherited: Vec<_> = (1..=2)
+            .map(|index| LogEntry {
+                term: 1,
+                index,
+                command: vec![index as u8],
+            })
+            .collect();
+        let mut nodes = [node("b", &["a", "c"]), node("c", &["a", "b"])];
+        for n in &mut nodes {
+            n.storage.set_term_and_vote(1, Some(NodeId("a".into())));
+            n.storage.append_entries(1, inherited.clone());
+        }
+        let mut applied = [Vec::new(), Vec::new()];
+        let mut run = |nodes: &mut [RaftState<MemoryStorage>; 2], event| {
+            let mut queue = std::collections::VecDeque::from([(0, event)]);
+            while let Some((at, event)) = queue.pop_front() {
+                for output in nodes[at].step(event) {
+                    match output {
+                        Output::SendMessage { to, msg } if to != NodeId("a".into()) => {
+                            let from = nodes[at].id.clone();
+                            queue.push_back((1 - at, Event::Message { from, msg }));
+                        }
+                        Output::ApplyCommitted { entries } => applied[at].extend(entries),
+                        _ => {}
+                    }
+                }
+            }
+            applied.clone()
+        };
+
+        let after_election = run(&mut nodes, Event::ElectionTimeout);
+        assert_eq!(nodes[0].role, Role::Leader);
+        assert_eq!(after_election[0], inherited);
+        // The follower learns the commit index with the next heartbeat.
+        let after_heartbeat = run(&mut nodes, Event::HeartbeatTimeout);
+        assert_eq!(after_heartbeat, [inherited.clone(), inherited]);
+
+        for n in &nodes {
+            assert_eq!(n.commit_index, 3);
+            // Older versions keep entries in this form from the application.
+            let added = &n.storage.log()[2];
+            assert_eq!(added.term, 2);
+            assert_eq!(
+                decode_membership(&added.command).as_ref(),
+                Some(&n.membership)
+            );
+            assert_eq!(n.membership, n.genesis);
+        }
+        let out = nodes[0].step(Event::ClientPropose { command: vec![3] });
+        assert!(out.contains(&Output::Proposed { index: 4 }));
+    }
+
+    /// 64 voters and 64 learners, which all have one inherited command. The
+    /// first node was just elected. Returns also who answers what it sent.
+    fn large_cluster_leader() -> (RaftState<MemoryStorage>, Vec<Event>) {
+        let genesis = RaftMembership {
+            voters: (0..64).map(large_id).collect(),
+            joint_voters: None,
+            learners: (64..128).map(large_id).collect(),
+        };
+        let mut storage = MemoryStorage::new();
+        storage.set_term_and_vote(1, None);
+        let inherited = LogEntry {
+            term: 1,
+            index: 1,
+            command: vec![1],
+        };
+        storage.append_entries(1, vec![inherited]);
+        let mut n = RaftState::with_membership(large_id(0), genesis, storage).unwrap();
+        n.step(Event::ElectionTimeout);
+        let mut out = Vec::new();
+        for i in 1..=32 {
+            out = n.step(Event::Message {
+                from: large_id(i),
+                msg: RaftMessage::RequestVoteResponse {
+                    term: 2,
+                    vote_granted: true,
+                    voter_id: large_id(i),
+                },
+            });
+        }
+        assert_eq!(n.role, Role::Leader);
+        assert_eq!(appends(&out).len(), 127, "everyone hears of the leader");
+        assert_eq!(n.storage.last_log_index(), 1);
+        let (answers, _) = answers(out);
+        (n, answers)
+    }
+
+    fn large_id(i: usize) -> NodeId {
+        NodeId(format!("{i:036}"))
+    }
+
+    /// Acknowledges every append, and lists who was sent the entry at index 2.
+    fn answers(out: Vec<Output>) -> (Vec<Event>, Vec<NodeId>) {
+        let (mut answers, mut second) = (Vec::new(), Vec::new());
+        for output in out {
+            let Output::SendMessage { to, msg } = output else {
+                continue;
+            };
+            let RaftMessage::AppendEntries {
+                prev_log_index,
+                entries,
+                ..
+            } = msg
+            else {
+                continue;
+            };
+            if entries.iter().any(|e| e.index == 2) {
+                second.push(to.clone());
+            }
+            answers.push(Event::Message {
+                from: to.clone(),
+                msg: RaftMessage::AppendEntriesResponse {
+                    term: 2,
+                    success: true,
+                    match_index: prev_log_index + entries.len() as u64,
+                    follower_id: to,
+                },
+            });
+        }
+        (answers, second)
+    }
+
+    /// Runs the leader for one heartbeat. Returns who was sent index 2.
+    fn large_cluster_tick(
+        n: &mut RaftState<MemoryStorage>,
+        pending: &mut Vec<Event>,
+    ) -> Vec<NodeId> {
+        let mut sent = Vec::new();
+        while let Some(event) = pending.pop() {
+            let (more, second) = answers(n.step(event));
+            pending.extend(more);
+            sent.extend(second);
+        }
+        let out = n.step(Event::HeartbeatTimeout);
+        assert_eq!(appends(&out).len(), 127, "heartbeats reach everyone");
+        let (more, second) = answers(out);
+        pending.extend(more);
+        sent.extend(second);
+        sent
+    }
+
+    /// The added entry goes out step by step, voters first, and a command
+    /// proposed meanwhile reaches everyone too.
+    #[test]
+    fn a_large_cluster_spreads_the_added_entry_over_heartbeats() {
+        let (mut n, mut pending) = large_cluster_leader();
+        for _ in 1..TERM_START_TICKS {
+            assert!(large_cluster_tick(&mut n, &mut pending).is_empty());
+        }
+        let mut sent = large_cluster_tick(&mut n, &mut pending);
+        let entry = n.storage.log()[1].command.len();
+        assert!(!sent.is_empty());
+        n.step(Event::ClientPropose { command: vec![2] });
+        for _ in 0..100 {
+            let step = large_cluster_tick(&mut n, &mut pending);
+            assert!(step.len() * entry <= TERM_START_BYTES);
+            sent.extend(step);
+        }
+        assert_eq!(sent.len(), 127, "everyone gets it once");
+        let learners: Vec<_> = (64..128).map(large_id).collect();
+        let first_learner = sent.iter().position(|id| learners.contains(id));
+        assert_eq!(first_learner, Some(63));
+        assert_eq!(n.commit_index, 3);
+        assert!((1..128).all(|i| n.matched_index(&large_id(i)) == 3));
+    }
+
+    #[test]
+    fn a_large_cluster_adds_no_entry_when_a_command_comes_first() {
+        let (mut n, mut pending) = large_cluster_leader();
+        n.step(Event::ClientPropose { command: vec![2] });
+        for _ in 0..2 * TERM_START_TICKS {
+            large_cluster_tick(&mut n, &mut pending);
+        }
+        assert_eq!(n.storage.last_log_index(), 2);
+        assert_eq!(n.commit_index, 2);
+    }
+
+    #[test]
+    fn a_new_leader_adds_nothing_when_everything_is_committed() {
+        let leader = make_leader("a", &["b", "c"]);
+        assert!(leader.storage.log().is_empty());
+
+        let mut n = node("a", &[]);
+        n.step(Event::ElectionTimeout);
+        n.step(Event::ClientPropose { command: vec![1] });
+        n.become_follower(5, &mut Vec::new());
+        n.step(Event::ElectionTimeout);
+        assert_eq!(n.role, Role::Leader);
+        assert_eq!(n.storage.last_log_index(), 1);
     }
 
     /// A follower must reject an AppendEntries whose prev_log_index/term

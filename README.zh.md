@@ -337,7 +337,7 @@ while let Some(cmd) = committed.recv().await {
 | `add_peer(id)` / `remove_peer(id)` | 变更成员集合（运维者可信 —— 见状态一节） |
 | `shutdown()` | 停止驱动任务 |
 
-在两种模式下，`sequence` 都从 1 开始且没有空洞。
+`sequence` 始终递增。HotStuff 从 1 开始连续编号，没有空洞。在 Raft 中它是日志索引：领导者更替后或成员变更时，Raft 会自行追加条目，编号因此会跳过。不要把跳过的编号当作命令丢失。
 
 启用 `hotstuff` feature 后，可在对比测试中使用 `NoopCrypto`。它在保留 HotStuff
 确定性领导者轮换的同时关闭签名校验，但会让引擎失去拜占庭容错能力 —— 不要用它来掩盖密钥分发上的问题。

@@ -341,7 +341,7 @@ while let Some(cmd) = committed.recv().await {
 | `add_peer(id)` / `remove_peer(id)` | メンバー集合を変更する（運用者信頼 — ステータス参照） |
 | `shutdown()` | ドライバタスクを停止する |
 
-`sequence` はどちらのモードでも 1 から始まる連番で、欠番はありません。
+`sequence` は必ず増えていきます。HotStuff では 1 から始まる欠番のない連番です。Raft ではログの番号なので、リーダー交代の後やメンバー変更で Raft 自身が項目を追加すると、番号が飛びます。飛んだ番号を命令の欠落と扱わないでください。
 
 `hotstuff` feature では、比較試験で `NoopCrypto` も使えます。HotStuff の
 決定的なリーダーローテーションを保ったまま署名検証を無効化します。エンジンをビザンチン耐性のないものにするので、鍵配布の

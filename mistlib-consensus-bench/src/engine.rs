@@ -1,6 +1,7 @@
 //! One interface over the engines. Adapters call the unmodified sans-IO state
 //! machines and encode messages with bincode, as the transports do.
 
+use mistlib_consensus_core::state::decode_membership;
 use mistlib_consensus_core::state::MAX_LEARNERS;
 use mistlib_consensus_core::{
     Event, LogEntry, MemoryStorage, NodeId, Output, RaftConfig, RaftMembership, RaftMessage,
@@ -111,6 +112,8 @@ pub struct RaftEngine {
     rng: Rng,
     reset_since_armed: bool,
     shape: (usize, usize),
+    /// Log index of the last applied command, and its number among commands.
+    applied: (u64, u64),
 }
 
 impl RaftEngine {
@@ -126,6 +129,7 @@ impl RaftEngine {
             rng: Rng(seed ^ (me as u64) << 32),
             reset_since_armed: false,
             shape: (n, voters),
+            applied: (0, 0),
         }
     }
 
@@ -175,13 +179,29 @@ impl RaftEngine {
                         _ => "response",
                     },
                 }),
-                Output::ApplyCommitted { entries } => acts.push(Act::Commit(
-                    entries.into_iter().map(|e| (e.index, e.command)).collect(),
-                )),
+                Output::ApplyCommitted { entries } => {
+                    let numbered = entries
+                        .into_iter()
+                        .map(|e| (self.number(e.index), e.command));
+                    acts.push(Act::Commit(numbered.collect()));
+                }
                 Output::ResetElectionTimer => self.reset_since_armed = true,
                 _ => {}
             }
         }
+    }
+
+    /// The number of the command at `index`. Entries that Raft keeps to itself
+    /// do not count, but a command that was left out does and shows as a gap.
+    fn number(&mut self, index: u64) -> u64 {
+        use mistlib_consensus_core::RaftStorage;
+        let (last, number) = self.applied;
+        let log = self.state.storage.log();
+        let internal = (last + 1..index)
+            .filter(|i| decode_membership(&log[*i as usize - 1].command).is_some())
+            .count() as u64;
+        self.applied = (index, number + index.saturating_sub(last + internal));
+        self.applied.1
     }
 
     fn step(&mut self, event: Event) -> Vec<Act> {
@@ -257,6 +277,7 @@ impl Engine for RaftEngine {
         let storage = std::mem::take(&mut self.state.storage);
         self.state = Self::load(me, self.shape.0, self.shape.1, storage);
         self.reset_since_armed = false;
+        self.applied = (0, 0);
         Ok(0)
     }
 

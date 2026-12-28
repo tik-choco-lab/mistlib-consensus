@@ -8,7 +8,7 @@
 mod common;
 
 use common::*;
-use mistlib_consensus_core::{MemoryStorage, NodeId, RaftNode, RaftStorage, Role};
+use mistlib_consensus_core::{LogEntry, MemoryStorage, NodeId, RaftNode, RaftStorage, Role};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use std::collections::HashMap;
@@ -224,6 +224,49 @@ async fn partition_minority_cannot_commit_majority_progresses_and_heals() {
     for id in &all {
         nodes[id].shutdown();
     }
+}
+
+/// Every node restarts with commands of an earlier term in its log, and the
+/// commit index is not stored. They must be applied without a new proposal.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn restarted_cluster_commits_its_log_without_a_proposal() {
+    let all = ids(&["n1", "n2", "n3"]);
+    let (net, mut rxs) = Network::new(&all);
+    let runtime = test_runtime();
+    let stored: Vec<_> = (1..=3)
+        .map(|index| LogEntry {
+            term: 1,
+            index,
+            command: vec![index as u8],
+        })
+        .collect();
+
+    let mut nodes = HashMap::new();
+    let mut applied = HashMap::new();
+    for id in &all {
+        let mut storage = MemoryStorage::new();
+        storage.set_term_and_vote(1, None);
+        storage.append_entries(1, stored.clone());
+        let (node, log) = spawn_node(
+            id.clone(),
+            all.iter().filter(|p| *p != id).cloned().collect(),
+            fast_config(),
+            &runtime,
+            &net,
+            rxs.remove(id).unwrap(),
+            storage,
+        );
+        nodes.insert(id.clone(), node);
+        applied.insert(id.clone(), log);
+    }
+    for log in applied.values() {
+        wait_for(StdDuration::from_secs(5), || {
+            (log.lock().unwrap().len() >= stored.len()).then_some(())
+        })
+        .await;
+        assert_eq!(*log.lock().unwrap(), stored);
+    }
+    nodes.values().for_each(|n| n.shutdown());
 }
 
 /// B4: Restart with persistence. A follower is stopped and a brand-new

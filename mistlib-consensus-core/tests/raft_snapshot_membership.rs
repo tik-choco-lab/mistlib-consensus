@@ -113,10 +113,46 @@ fn snapshot_compaction_restores_absolute_indices_and_term() {
     let mut restored = RaftState::with_membership(id("a"), config(&["a"], &[]), n.storage).unwrap();
     assert_eq!(restored.commit_index, 10);
     assert_eq!(restored.last_applied, 10);
+    // Winning the election commits the restored tail with one more entry.
     restored.step(Event::ElectionTimeout);
-    restored.step(Event::ClientPropose { command: vec![2] });
     assert_eq!(restored.commit_index, 13);
-    assert_eq!(restored.last_applied, 13);
+    restored.step(Event::ClientPropose { command: vec![2] });
+    assert_eq!(restored.commit_index, 14);
+    assert_eq!(restored.last_applied, 14);
+}
+
+/// The membership is in a transition that the old leader did not finish.
+#[test]
+fn a_new_leader_finishes_an_inherited_membership_change_without_a_proposal() {
+    let mut old = leader(&["a"], &["b"]);
+    ack(&mut old, "b", 0);
+    old.step(Event::ChangeMembership {
+        voters: nodes(&["a", "b"]),
+        learners: vec![],
+    });
+    // The joint membership is in the log, but "b" has not confirmed it.
+    assert!(old.membership.joint_voters.is_some());
+    assert_eq!(old.commit_index, 0);
+
+    let mut n = RaftState::with_membership(id("a"), config(&["a"], &["b"]), old.storage).unwrap();
+    n.step(Event::ElectionTimeout);
+    message(
+        &mut n,
+        "b",
+        RaftMessage::RequestVoteResponse {
+            term: 2,
+            vote_granted: true,
+            voter_id: id("b"),
+        },
+    );
+    assert_eq!(n.role, Role::Leader);
+    assert!(n.membership.joint_voters.is_some());
+    let last = n.storage.last_log_index();
+    ack(&mut n, "b", last);
+    assert_eq!(n.membership, config(&["a", "b"], &[]));
+    let last = n.storage.last_log_index();
+    ack(&mut n, "b", last);
+    assert_eq!(n.committed_membership(), config(&["a", "b"], &[]));
 }
 
 #[test]

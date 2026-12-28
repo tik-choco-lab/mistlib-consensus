@@ -341,7 +341,7 @@ while let Some(cmd) = committed.recv().await {
 | `add_peer(id)` / `remove_peer(id)` | Change the member set (operator-trusted — see Status) |
 | `shutdown()` | Stop the driver tasks |
 
-`sequence` is gapless and starts at 1, in both modes.
+`sequence` always increases. HotStuff counts from 1 without gaps. In Raft it is the log index, which skips numbers when Raft adds an entry of its own, after a leader change or for a membership change. Do not treat a skipped number as a lost command.
 
 With the `hotstuff` feature, `NoopCrypto` serves comparison tests. It disables
 signature checking while keeping HotStuff's deterministic leader rotation. It makes the engine non-Byzantine-tolerant — do not

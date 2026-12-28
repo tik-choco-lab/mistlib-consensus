@@ -39,7 +39,10 @@ use tokio::sync::{broadcast, mpsc};
 /// feeds into [`ConsensusNode::subscribe_committed`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommittedCommand {
-    /// Global, gapless execution sequence starting at 1.
+    /// Global execution sequence. HotStuff counts commands from 1 without
+    /// gaps. For Raft it is the log index, which always increases but skips
+    /// the entries Raft adds itself: membership changes, and one after a
+    /// leader change that left entries uncommitted.
     pub sequence: u64,
     /// Raft term of the entry, or HotStuff view of the block, that carried
     /// the command.
