@@ -62,6 +62,30 @@ CI runs both sets and checks the default dependency trees of all four crates
 (core, native, wasm and bench) on both `x86_64-unknown-linux-gnu` and
 `wasm32-unknown-unknown`. It fails if any tree includes `ed25519-dalek`.
 
+## Default build verification at `26a456e`
+
+Checked on 2026-12-28, before merging the separation into `main`. **Neither
+default build contained the HotStuff engine.** The same release builds with
+`--features hotstuff` show that the check detects it.
+
+| Release build | `.d` lines naming `src/hotstuff/` | HotStuff module names in the core `.rlib` | `ed25519-dalek` built |
+| --- | --- | --- | --- |
+| Native, default | 0 | 0 | no |
+| Native, `hotstuff` | 11 | 104 | yes |
+| WASM, default | 0 | 0 | no |
+| WASM, `hotstuff` | 11 | 123 | yes |
+
+- "Native" is `mistlib-consensus-native` on `x86_64-unknown-linux-gnu`. "WASM" is
+  `mistlib-consensus-wasm` on `wasm32-unknown-unknown`. Both used Rust 1.94.0 and
+  `cargo build --locked --release`, each in its own empty target directory.
+- The module names are matches of `8hotstuff[0-9]*[a-z_]*` in the `.rlib`.
+- The default dependency trees listed no `hotstuff` or `bft` feature and no `ed25519-dalek`.
+- `cargo build --workspace --locked` and `cargo test --workspace --locked` passed.
+- [CI run 52063766169](https://github.com/tik-choco-lab/mistlib-consensus/actions/runs/52063766169)
+  passed on the same commit, including its dependency-tree check of all four crates.
+
+The web package from `wasm-pack` was not rebuilt this time; see the earlier check below.
+
 ## Default build verification at `e822c66`
 
 **2/2 builds passed.** Both default builds excluded the HotStuff engine.

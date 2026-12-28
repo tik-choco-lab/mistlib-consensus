@@ -177,6 +177,17 @@ The [example](mistlib-consensus-core/examples/bft_first_commit.rs) runs three of
 - **Storage:** the store holds the signing key and the votes. Never copy it or restore a backup. A device that lost it joins again with a new key.
 - **Commands:** `submit` only queues a command. Wait for it in `committed_from(sequence)`, which never skips one. After a restart, submit an unconfirmed `Command` again; it enters the log at most once.
 
+### What has not been verified
+
+The `bft` engine passes its tests, bounded model checks and fault simulations ([record](docs/bft-verification.ja.md), Japanese). These do not cover:
+
+- **Real networks:** separate devices, WebRTC and suspended browser tabs. All measurements come from simulations or a single computer, so the default timeouts are provisional.
+- **Proof of safety:** the model checks explore a limited depth with 4 validators and one block height. There is no proof for other sizes, and membership changes are only simulated and unit-tested.
+- **Power loss:** restarts are tested, but not a real power cut or storage that wrongly reports a write as finished.
+- **Outside review:** no security audit and no expert opinion on the patent questions.
+
+See the [full list](docs/bft-engine-design.ja.md#104-検査できていないこと) (Japanese). Do not use this engine in production.
+
 <a name="hotstuff-quickstart"></a>
 
 ## Compare engines with HotStuff
