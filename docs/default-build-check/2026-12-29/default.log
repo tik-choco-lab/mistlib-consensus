@@ -1,0 +1,228 @@
+date:   2026-12-28T21:56:57Z
+commit: 3cffb78f1e9ffcb930e1d80d25d37d60a9939953
+changed sources: 0
+rustc:  rustc 1.94.0 (4a4ef493e 2026-03-02)
+
+== default dependency trees
+mistlib-consensus-core, x86_64-unknown-linux-gnu: no BFT engine
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+mistlib-consensus-core, wasm32-unknown-unknown: no BFT engine
+mistlib-consensus-native, x86_64-unknown-linux-gnu: no BFT engine
+mistlib-consensus-native, wasm32-unknown-unknown: no BFT engine
+mistlib-consensus-wasm, x86_64-unknown-linux-gnu: no BFT engine
+mistlib-consensus-wasm, wasm32-unknown-unknown: no BFT engine
+mistlib-consensus-bench, x86_64-unknown-linux-gnu: no BFT engine
+mistlib-consensus-bench, wasm32-unknown-unknown: no BFT engine
+
+== mistlib-consensus-native, x86_64-unknown-linux-gnu
+
+$ env CARGO_TARGET_DIR=<tmp>/default-x86_64-unknown-linux-gnu cargo build --locked --release -p mistlib-consensus-native --target x86_64-unknown-linux-gnu
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling libc v0.2.192
+   Compiling cfg-if v1.0.4
+   Compiling zeroize v1.9.0
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.46
+   Compiling unicode-ident v1.0.24
+   Compiling subtle v2.6.1
+   Compiling const-oid v0.9.6
+   Compiling serde_core v1.0.228
+   Compiling serde v1.0.228
+   Compiling der v0.7.10
+   Compiling generic-array v0.14.7
+   Compiling cpufeatures v0.2.17
+   Compiling zerocopy v0.8.52
+   Compiling parking_lot_core v0.9.12
+   Compiling base16ct v0.2.0
+   Compiling zmij v1.0.21
+   Compiling once_cell v1.21.4
+   Compiling opaque-debug v0.3.1
+   Compiling pin-project-lite v0.2.17
+   Compiling scopeguard v1.2.0
+   Compiling smallvec v1.15.2
+   Compiling syn v2.0.118
+   Compiling lock_api v0.4.14
+   Compiling serde_json v1.0.150
+   Compiling anyhow v1.0.103
+   Compiling thiserror v2.0.18
+   Compiling spki v0.7.3
+   Compiling block-buffer v0.10.4
+   Compiling inout v0.1.4
+   Compiling getrandom v0.2.17
+   Compiling sec1 v0.7.3
+   Compiling rand_core v0.6.4
+   Compiling pkcs8 v0.10.2
+   Compiling crypto-common v0.1.7
+   Compiling ff v0.13.1
+   Compiling digest v0.10.7
+   Compiling group v0.13.0
+   Compiling hmac v0.12.1
+   Compiling universal-hash v0.5.1
+   Compiling hkdf v0.12.4
+   Compiling cipher v0.4.4
+   Compiling crypto-bigint v0.5.5
+   Compiling rfc6979 v0.4.0
+   Compiling polyval v0.6.2
+   Compiling signature v2.2.0
+   Compiling errno v0.3.14
+   Compiling signal-hook-registry v1.4.8
+   Compiling ghash v0.5.1
+   Compiling ctr v0.9.2
+   Compiling aes v0.8.4
+   Compiling sha2 v0.10.9
+   Compiling aead v0.5.2
+   Compiling parking_lot v0.12.5
+   Compiling socket2 v0.6.4
+   Compiling mio v1.2.1
+   Compiling elliptic-curve v0.13.8
+   Compiling tracing-core v0.1.36
+   Compiling futures-core v0.3.32
+   Compiling slab v0.4.12
+   Compiling ecdsa v0.16.9
+   Compiling memchr v2.8.2
+   Compiling futures-task v0.3.32
+   Compiling itoa v1.0.18
+   Compiling half v1.8.3
+   Compiling aes-gcm v0.10.3
+   Compiling k256 v0.13.4
+   Compiling unsigned-varint v0.8.0
+   Compiling ppv-lite86 v0.2.21
+   Compiling web-time v1.1.0
+   Compiling rand_chacha v0.3.1
+   Compiling serde_derive v1.0.228
+   Compiling thiserror-impl v2.0.18
+   Compiling tracing-attributes v0.1.31
+   Compiling tokio-macros v2.7.0
+   Compiling futures-macro v0.3.32
+   Compiling rand v0.8.6
+   Compiling async-trait v0.1.89
+   Compiling futures-util v0.3.32
+   Compiling tracing v0.1.44
+   Compiling bytes v1.12.0
+   Compiling serde_cbor v0.11.2
+   Compiling bincode v1.3.3
+   Compiling tokio v1.52.3
+   Compiling mistlib-core v0.7.1 (https://github.com/tik-choco-lab/mistlib.git?tag=v0.7.1#ec586ec8)
+   Compiling mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+   Compiling mistlib-consensus-native v0.1.0 (./mistlib-consensus-native)
+    Finished `release` profile [optimized] target(s) in 12.52s
+[exit 0]
+
+.d lines naming src/hotstuff/:       0
+HotStuff module names in the .rlib:  0
+ed25519-dalek libraries built:       0
+-> HotStuff engine: absent
+
+== mistlib-consensus-wasm, wasm32-unknown-unknown
+
+$ env CARGO_TARGET_DIR=<tmp>/default-wasm32-unknown-unknown cargo build --locked --release -p mistlib-consensus-wasm --target wasm32-unknown-unknown
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling unicode-ident v1.0.24
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.46
+   Compiling wasm-bindgen-shared v0.2.126
+   Compiling rustversion v1.0.22
+   Compiling bumpalo v3.20.3
+   Compiling once_cell v1.21.4
+   Compiling pin-project-lite v0.2.17
+   Compiling futures-core v0.3.32
+   Compiling cfg-if v1.0.4
+   Compiling futures-task v0.3.32
+   Compiling slab v0.4.12
+   Compiling zeroize v1.9.0
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling const-oid v0.9.6
+   Compiling serde_core v1.0.228
+   Compiling generic-array v0.14.7
+   Compiling der v0.7.10
+   Compiling zerocopy v0.8.52
+   Compiling serde v1.0.228
+   Compiling wasm-bindgen v0.2.126
+   Compiling base16ct v0.2.0
+   Compiling opaque-debug v0.3.1
+   Compiling zmij v1.0.21
+   Compiling anyhow v1.0.103
+   Compiling syn v2.0.118
+   Compiling serde_json v1.0.150
+   Compiling thiserror v2.0.18
+   Compiling tracing-core v0.1.36
+   Compiling half v1.8.3
+   Compiling memchr v2.8.2
+   Compiling spki v0.7.3
+   Compiling block-buffer v0.10.4
+   Compiling inout v0.1.4
+   Compiling pkcs8 v0.10.2
+   Compiling sec1 v0.7.3
+   Compiling itoa v1.0.18
+   Compiling unsigned-varint v0.8.0
+   Compiling futures-channel v0.3.32
+   Compiling wasm-bindgen-macro-support v0.2.126
+   Compiling futures-macro v0.3.32
+   Compiling serde_derive v1.0.228
+   Compiling thiserror-impl v2.0.18
+   Compiling tracing-attributes v0.1.31
+   Compiling tokio-macros v2.7.0
+   Compiling async-trait v0.1.89
+   Compiling ppv-lite86 v0.2.21
+   Compiling tokio v1.52.3
+   Compiling futures-util v0.3.32
+   Compiling tracing v0.1.44
+   Compiling wasm-bindgen-macro v0.2.126
+   Compiling bincode v1.3.3
+   Compiling serde_cbor v0.11.2
+   Compiling bytes v1.12.0
+   Compiling js-sys v0.3.103
+   Compiling console_error_panic_hook v0.1.7
+   Compiling getrandom v0.2.17
+   Compiling web-time v1.1.0
+   Compiling wasm-bindgen-futures v0.4.76
+   Compiling gloo-timers v0.3.0
+   Compiling rand_core v0.6.4
+   Compiling crypto-common v0.1.7
+   Compiling ff v0.13.1
+   Compiling crypto-bigint v0.5.5
+   Compiling rand_chacha v0.3.1
+   Compiling digest v0.10.7
+   Compiling cipher v0.4.4
+   Compiling group v0.13.0
+   Compiling universal-hash v0.5.1
+   Compiling polyval v0.6.2
+   Compiling hmac v0.12.1
+   Compiling signature v2.2.0
+   Compiling ctr v0.9.2
+   Compiling ghash v0.5.1
+   Compiling hkdf v0.12.4
+   Compiling rfc6979 v0.4.0
+   Compiling aes v0.8.4
+   Compiling sha2 v0.10.9
+   Compiling aead v0.5.2
+   Compiling rand v0.8.6
+   Compiling aes-gcm v0.10.3
+   Compiling elliptic-curve v0.13.8
+   Compiling ecdsa v0.16.9
+   Compiling k256 v0.13.4
+   Compiling mistlib-core v0.7.1 (https://github.com/tik-choco-lab/mistlib.git?tag=v0.7.1#ec586ec8)
+   Compiling mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+   Compiling mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `release` profile [optimized] target(s) in 16.28s
+[exit 0]
+
+.d lines naming src/hotstuff/:       0
+HotStuff module names in the .rlib:  0
+ed25519-dalek libraries built:       0
+module names in the final .wasm:     0 (not used: the .wasm cannot tell the builds apart)
+-> HotStuff engine: absent
+
+result: ok

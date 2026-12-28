@@ -62,6 +62,30 @@ CI runs both sets and checks the default dependency trees of all four crates
 (core, native, wasm and bench) on both `x86_64-unknown-linux-gnu` and
 `wasm32-unknown-unknown`. It fails if any tree includes `ed25519-dalek`.
 
+## Check the build artifacts
+
+CI looks at dependency trees only. This script also inspects what was built:
+
+```sh
+mistlib-consensus-core/default-build-check.sh OUTPUT_DIR
+```
+
+It builds the native and WASM crates in release mode, with the default features
+and with `--features hotstuff`, each in its own empty target directory. It also
+repeats the CI check of all four default dependency trees. It writes
+`default.log` and `hotstuff.log` to `OUTPUT_DIR` and exits with 0 only if the
+default builds lack the HotStuff engine and the `hotstuff` builds contain it.
+
+The verdict comes from the core crate's `.d` file (compiled sources), its
+`.rlib` (module names) and whether `ed25519-dalek` was built. **The final `.wasm`
+cannot tell the builds apart:** the Raft-only web API leaves the HotStuff
+functions unused, so neither `.wasm` contains their names.
+
+Output recorded on 2026-12-29 (JST) at `3cffb78`; both configurations passed:
+
+- [default.log](default-build-check/2026-12-29/default.log): engine absent on native and WASM
+- [hotstuff.log](default-build-check/2026-12-29/hotstuff.log): engine present on native and WASM
+
 ## Default build verification at `26a456e`
 
 Checked on 2026-12-28, before merging the separation into `main`. **Neither
