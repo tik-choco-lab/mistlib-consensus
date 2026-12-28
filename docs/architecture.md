@@ -105,9 +105,14 @@ before it commits with it.
 - The entry lists every member. If sending it to all of them takes more than
   16 KiB, the leader first waits 10 heartbeats for a proposal, which makes the
   entry unnecessary. Then it sends about 16 KiB per heartbeat, voters first, so
-  that heartbeats are not delayed beyond the election timeout.
-- With more than 64 learners, which only the `raft-eval-learners` feature
-  allows, it is left out and inherited commands wait for the next proposal.
+  that heartbeats are not delayed beyond the election timeout. Above 256 peers,
+  which only the `raft-eval-learners` feature allows, it is 64 bytes per peer,
+  about as much as the heartbeats take. Peers still waiting for the entry
+  already get and apply the inherited commands, but no newer ones.
+- A single voter commits the entry as soon as it is added, even if no learner
+  answers.
+- The entry is left out only if the member list exceeds 1 MiB, the most that
+  followers accept. That takes thousands of learners with long names.
 - Nothing is added when the whole log is known to be committed, such as in the
   first election of a new cluster.
 

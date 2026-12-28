@@ -11,19 +11,22 @@ use std::sync::Arc;
 const MEMBERSHIP_PREFIX: &[u8] = b"\0mistlib-raft-membership-v1\0";
 const MAX_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_APPEND_ENTRIES: usize = 128;
-const STANDARD_LEARNERS: usize = 64;
 /// Learners in one membership: 64, unless the evaluation-only
 /// `raft-eval-learners` feature raises it.
 pub const MAX_LEARNERS: usize = if cfg!(feature = "raft-eval-learners") {
     9_999
 } else {
-    STANDARD_LEARNERS
+    64
 };
 const MAX_APPEND_BYTES: usize = 1024 * 1024;
 /// Bytes of the entry a new leader adds that are sent at once and then with
 /// each heartbeat. It lists every member, so sending it to everyone in a large
 /// cluster could delay heartbeats beyond the election timeout.
 const TERM_START_BYTES: usize = 16 * 1024;
+/// With so many peers that this is more, it may be as much as the heartbeats
+/// themselves take, which are about this long. Otherwise the last learners of
+/// 1,000 nodes would wait for most of a minute.
+const HEARTBEAT_BYTES: usize = 64;
 /// Heartbeats a new leader waits for a proposal if the entry exceeds that.
 const TERM_START_TICKS: u32 = 10;
 /// Heartbeats without an answer before entries or a snapshot are sent again.
@@ -119,6 +122,8 @@ struct Flow {
     sends_conflicts: bool,
     /// `prev_log_index` of the append behind the last plain rejection.
     rejected_prev: Option<u64>,
+    /// The follower does not get the log from `term_start` on yet.
+    held_back: bool,
 }
 
 pub struct RaftState<S: RaftStorage> {
@@ -137,7 +142,7 @@ pub struct RaftState<S: RaftStorage> {
     match_index: HashMap<NodeId, u64>,
     acknowledged: HashSet<NodeId>,
     flows: HashMap<NodeId, Flow>,
-    /// Peers that do not get the log from `term_start` on yet, next one last.
+    /// Peers whose flow is held back, the next one to be released last.
     held_back: Vec<NodeId>,
     term_start: u64,
     /// Heartbeats until the entry is added, if that was put off.
@@ -404,19 +409,18 @@ impl<S: RaftStorage> RaftState<S> {
     /// version that knows membership entries keep it from the application.
     ///
     /// The entry lists every member. If sending it to all of them is much, a
-    /// proposal may still come first and make it unnecessary. With the many
-    /// learners that only the evaluation feature allows, it would take too
-    /// long to reach them all, so there the next proposal has to do.
+    /// proposal may still come first and make it unnecessary.
     fn append_term_start(&mut self, may_wait: bool) {
         let last = self.storage.last_log_index();
-        if last <= self.commit_index
-            || self.storage.last_log_term() == self.current_term()
-            || self.membership.learners.len() > STANDARD_LEARNERS
-        {
+        if last <= self.commit_index || self.storage.last_log_term() == self.current_term() {
             return;
         }
         let command = membership_command(&self.membership);
-        if may_wait && command.len() * self.peers.len() > TERM_START_BYTES {
+        // Thousands of learners with long names exceed what followers accept.
+        if decode_membership(&command).is_none() {
+            return;
+        }
+        if may_wait && command.len() * self.peers.len() > self.term_start_budget() {
             self.term_start_ticks = TERM_START_TICKS;
             return;
         }
@@ -432,7 +436,14 @@ impl<S: RaftStorage> RaftState<S> {
         let membership = &self.membership;
         self.held_back
             .sort_by_cached_key(|p| !membership.learners.contains(p));
+        for peer in &self.held_back {
+            self.flows.entry(peer.clone()).or_default().held_back = true;
+        }
         self.release_held_back();
+    }
+
+    fn term_start_budget(&self) -> usize {
+        TERM_START_BYTES.max(self.peers.len() * HEARTBEAT_BYTES)
     }
 
     /// Lets the next peers have the log from `term_start` on.
@@ -445,14 +456,18 @@ impl<S: RaftStorage> RaftState<S> {
             .entries_range(self.term_start, 1, usize::MAX)
             .first()
             .map_or(1, |e| e.command.len().max(1));
-        let count = (TERM_START_BYTES / size).max(1);
+        let count = (self.term_start_budget() / size).max(1);
         let rest = self.held_back.len().saturating_sub(count);
-        self.held_back.truncate(rest);
+        for peer in self.held_back.drain(rest..) {
+            if let Some(flow) = self.flows.get_mut(&peer) {
+                flow.held_back = false;
+            }
+        }
     }
 
     /// The last index that may be sent to `peer` now.
     fn send_limit(&self, peer: &NodeId) -> u64 {
-        if self.held_back.contains(peer) {
+        if self.flows.get(peer).is_some_and(|f| f.held_back) {
             self.term_start - 1
         } else {
             self.storage.last_log_index()
@@ -466,8 +481,10 @@ impl<S: RaftStorage> RaftState<S> {
         let idle: Vec<_> = self
             .peers
             .iter()
-            .filter(|p| self.flows.get(p).is_none_or(|f| f.in_flight.is_none()))
-            .filter(|p| !self.held_back.contains(p))
+            .filter(|p| {
+                let flow = self.flows.get(p);
+                flow.is_none_or(|f| f.in_flight.is_none() && !f.held_back)
+            })
             .cloned()
             .collect();
         for peer in idle {
@@ -487,10 +504,12 @@ impl<S: RaftStorage> RaftState<S> {
     fn heartbeat(&mut self, out: &mut Vec<Output>) {
         let compacted = self.storage.snapshot().map_or(0, |s| s.last_included_index);
         self.release_held_back();
+        let mut added = false;
         if self.term_start_ticks > 0 {
             self.term_start_ticks -= 1;
             if self.term_start_ticks == 0 {
                 self.append_term_start(false);
+                added = true;
             }
         }
         for peer in self.peers.clone() {
@@ -512,6 +531,10 @@ impl<S: RaftStorage> RaftState<S> {
             } else {
                 out.push(self.empty_append_for(&peer));
             }
+        }
+        if added {
+            // A single voter needs no answer to commit.
+            self.advance_leader_commit_index(out);
         }
     }
 
@@ -2068,13 +2091,13 @@ mod tests {
         assert!(out.contains(&Output::Proposed { index: 4 }));
     }
 
-    /// 64 voters and 64 learners, which all have one inherited command. The
-    /// first node was just elected. Returns also who answers what it sent.
-    fn large_cluster_leader() -> (RaftState<MemoryStorage>, Vec<Event>) {
+    /// All nodes have one inherited command, and the first was just elected.
+    /// Returns also the answers to what it sent.
+    fn large_cluster_leader(voters: usize, nodes: usize) -> (RaftState<MemoryStorage>, Vec<Event>) {
         let genesis = RaftMembership {
-            voters: (0..64).map(large_id).collect(),
+            voters: (0..voters).map(large_id).collect(),
             joint_voters: None,
-            learners: (64..128).map(large_id).collect(),
+            learners: (voters..nodes).map(large_id).collect(),
         };
         let mut storage = MemoryStorage::new();
         storage.set_term_and_vote(1, None);
@@ -2085,9 +2108,8 @@ mod tests {
         };
         storage.append_entries(1, vec![inherited]);
         let mut n = RaftState::with_membership(large_id(0), genesis, storage).unwrap();
-        n.step(Event::ElectionTimeout);
-        let mut out = Vec::new();
-        for i in 1..=32 {
+        let mut out = n.step(Event::ElectionTimeout);
+        for i in 1..=voters / 2 {
             out = n.step(Event::Message {
                 from: large_id(i),
                 msg: RaftMessage::RequestVoteResponse {
@@ -2098,8 +2120,7 @@ mod tests {
             });
         }
         assert_eq!(n.role, Role::Leader);
-        assert_eq!(appends(&out).len(), 127, "everyone hears of the leader");
-        assert_eq!(n.storage.last_log_index(), 1);
+        assert_eq!(appends(&out).len(), nodes - 1, "all hear of the leader");
         let (answers, _) = answers(out);
         (n, answers)
     }
@@ -2151,7 +2172,7 @@ mod tests {
             sent.extend(second);
         }
         let out = n.step(Event::HeartbeatTimeout);
-        assert_eq!(appends(&out).len(), 127, "heartbeats reach everyone");
+        assert_eq!(appends(&out).len(), n.peers.len(), "heartbeats reach all");
         let (more, second) = answers(out);
         pending.extend(more);
         sent.extend(second);
@@ -2162,30 +2183,71 @@ mod tests {
     /// proposed meanwhile reaches everyone too.
     #[test]
     fn a_large_cluster_spreads_the_added_entry_over_heartbeats() {
-        let (mut n, mut pending) = large_cluster_leader();
-        for _ in 1..TERM_START_TICKS {
-            assert!(large_cluster_tick(&mut n, &mut pending).is_empty());
+        let mut shapes = vec![(64, 128)];
+        if cfg!(feature = "raft-eval-learners") {
+            shapes.extend([(16, 100), (16, 1_000)]);
         }
-        let mut sent = large_cluster_tick(&mut n, &mut pending);
-        let entry = n.storage.log()[1].command.len();
-        assert!(!sent.is_empty());
-        n.step(Event::ClientPropose { command: vec![2] });
-        for _ in 0..100 {
-            let step = large_cluster_tick(&mut n, &mut pending);
-            assert!(step.len() * entry <= TERM_START_BYTES);
-            sent.extend(step);
+        for (voters, nodes) in shapes {
+            let (mut n, mut pending) = large_cluster_leader(voters, nodes);
+            for _ in 1..TERM_START_TICKS {
+                assert!(large_cluster_tick(&mut n, &mut pending).is_empty());
+            }
+            let mut sent = large_cluster_tick(&mut n, &mut pending);
+            let entry = n.storage.log()[1].command.len();
+            assert!(!sent.is_empty());
+            n.step(Event::ClientPropose { command: vec![2] });
+            let mut ticks = 0;
+            while sent.len() < nodes - 1 {
+                let step = large_cluster_tick(&mut n, &mut pending);
+                assert!(step.len() * entry <= n.term_start_budget().max(entry));
+                sent.extend(step);
+                ticks += 1;
+                assert!(ticks < 1_000, "{} of {nodes}", sent.len());
+            }
+            for _ in 0..2 {
+                sent.extend(large_cluster_tick(&mut n, &mut pending));
+            }
+            assert_eq!(sent.len(), nodes - 1, "everyone gets it once");
+            let voter = |id: &NodeId| (0..voters).any(|i| *id == large_id(i));
+            assert!(sent[..voters - 1].iter().all(voter));
+            assert_eq!(n.commit_index, 3);
+            assert!((1..nodes).all(|i| n.matched_index(&large_id(i)) == 3));
         }
-        assert_eq!(sent.len(), 127, "everyone gets it once");
-        let learners: Vec<_> = (64..128).map(large_id).collect();
-        let first_learner = sent.iter().position(|id| learners.contains(id));
-        assert_eq!(first_learner, Some(63));
-        assert_eq!(n.commit_index, 3);
-        assert!((1..128).all(|i| n.matched_index(&large_id(i)) == 3));
+    }
+
+    /// The only voter commits what it inherited even if no learner answers,
+    /// whether the entry is added at once or later.
+    #[test]
+    fn a_single_voter_commits_inherited_commands_without_any_answer() {
+        let mut shapes = vec![2, 65];
+        if cfg!(feature = "raft-eval-learners") {
+            shapes.push(100);
+        }
+        for nodes in shapes {
+            let (mut n, _) = large_cluster_leader(1, nodes);
+            let mut applied = Vec::new();
+            for _ in 0..TERM_START_TICKS {
+                applied.extend(n.step(Event::HeartbeatTimeout));
+            }
+            assert_eq!(n.commit_index, 2, "{nodes} nodes");
+            if nodes > 2 {
+                let commands: Vec<_> = applied
+                    .into_iter()
+                    .filter_map(|o| match o {
+                        Output::ApplyCommitted { entries } => Some(entries),
+                        _ => None,
+                    })
+                    .flatten()
+                    .map(|e| e.command)
+                    .collect();
+                assert_eq!(commands, [vec![1]]);
+            }
+        }
     }
 
     #[test]
     fn a_large_cluster_adds_no_entry_when_a_command_comes_first() {
-        let (mut n, mut pending) = large_cluster_leader();
+        let (mut n, mut pending) = large_cluster_leader(64, 128);
         n.step(Event::ClientPropose { command: vec![2] });
         for _ in 0..2 * TERM_START_TICKS {
             large_cluster_tick(&mut n, &mut pending);
