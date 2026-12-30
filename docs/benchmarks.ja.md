@@ -17,6 +17,9 @@
   [benchmarks/2026-12-25](benchmarks/2026-12-25/tables.ja.md)（それ以外と、修正前の Raft）
 - Raft の 300 台と 1000 台、投票 16 台の 100 台: [benchmarks/2026-12-26-raft-learners](benchmarks/2026-12-26-raft-learners/tables.ja.md)。
   学習者の上限を評価用に上げて測った（[2 章](#2-比べたもの)）
+- 今のコードでの再現確認（4〜16 台、2026-12-30）: [benchmarks/2026-12-30-small](benchmarks/2026-12-30-small/README.ja.md)。
+  HotStuff と `bft` は以前の記録と一致した。Raft は `23aea8d` の修正で、[4.3](#43-リーダーの停止からの復旧) と
+  [4.4](#44-切断分断再起動からの復旧) の値の一部が変わっている
 - 再現手順: [7 章](#7-再現手順)
 - 前回（2026-12-23、`bft` エンジンができる前の試作）: [benchmarks/2026-12-23](benchmarks/2026-12-23/tables.ja.md)
 
@@ -724,6 +727,8 @@ cargo run --release -p mistlib-consensus-bench --features hotstuff,bft,raft-eval
   記録だからで、毎秒 20 件の「1 命令 1,214 通」は 1,207 通になった。
 - 2026-12-26-raft-learners のシミュレーション 27 件は、300 台と 1000 台を含めて、すべて動かし直して一致した。うち、
   標準の上限で測った 4 件は 2026-12-26 の記録とも一致した。上限を上げても、小さい構成の結果は変わらない。
+- 2026-12-30 に `66897d2` で 16 台までの 748 件を動かし、HotStuff と `bft` の 531 件は 2026-12-25 の記録とすべて
+  一致した。Raft の違いと原因は[その記録](benchmarks/2026-12-30-small/README.ja.md)にある。
 - 前回は `bft` エンジンができる前だったので、`bft` の値には比べる記録がない。
 
 ## 8. 残る特許リスク

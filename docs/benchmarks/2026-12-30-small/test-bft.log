@@ -1,0 +1,429 @@
+$ cargo test --workspace --locked --features bft
+start: 2026-12-30T09:40:47Z
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling cfg-if v1.0.4
+   Compiling libc v0.2.192
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling zeroize v1.9.0
+   Compiling quote v1.0.46
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling const-oid v0.9.6
+   Compiling pin-project-lite v0.2.17
+   Compiling cpufeatures v0.2.17
+   Compiling once_cell v1.21.4
+   Compiling serde_core v1.0.228
+   Compiling futures-sink v0.3.32
+   Compiling futures-core v0.3.32
+   Compiling memchr v2.8.2
+   Compiling der v0.7.10
+   Compiling futures-io v0.3.32
+   Compiling futures-channel v0.3.32
+   Compiling generic-array v0.14.7
+   Compiling futures-task v0.3.32
+   Compiling slab v0.4.12
+   Compiling serde v1.0.228
+   Compiling zerocopy v0.8.52
+   Compiling semver v1.0.28
+   Compiling parking_lot_core v0.9.12
+   Compiling base16ct v0.2.0
+   Compiling rustc_version v0.4.1
+   Compiling scopeguard v1.2.0
+   Compiling smallvec v1.15.2
+   Compiling zmij v1.0.21
+   Compiling syn v2.0.118
+   Compiling opaque-debug v0.3.1
+   Compiling curve25519-dalek v4.1.3
+   Compiling lock_api v0.4.14
+   Compiling serde_json v1.0.150
+   Compiling thiserror v2.0.18
+   Compiling anyhow v1.0.103
+   Compiling spki v0.7.3
+   Compiling pkcs8 v0.10.2
+   Compiling tracing-core v0.1.36
+   Compiling half v1.8.3
+   Compiling block-buffer v0.10.4
+   Compiling inout v0.1.4
+   Compiling sec1 v0.7.3
+   Compiling itoa v1.0.18
+   Compiling getrandom v0.2.17
+   Compiling errno v0.3.14
+   Compiling socket2 v0.6.4
+   Compiling mio v1.2.1
+   Compiling rand_core v0.6.4
+   Compiling parking_lot v0.12.5
+   Compiling signal-hook-registry v1.4.8
+   Compiling crypto-common v0.1.7
+   Compiling ff v0.13.1
+   Compiling digest v0.10.7
+   Compiling cipher v0.4.4
+   Compiling group v0.13.0
+   Compiling universal-hash v0.5.1
+   Compiling crypto-bigint v0.5.5
+   Compiling hmac v0.12.1
+   Compiling signature v2.2.0
+   Compiling polyval v0.6.2
+   Compiling sha2 v0.10.9
+   Compiling ctr v0.9.2
+   Compiling aes v0.8.4
+   Compiling hkdf v0.12.4
+   Compiling rfc6979 v0.4.0
+   Compiling ghash v0.5.1
+   Compiling aead v0.5.2
+   Compiling ed25519 v2.2.3
+   Compiling web-time v1.1.0
+   Compiling unsigned-varint v0.8.0
+   Compiling rand_core v0.10.1
+   Compiling getrandom v0.4.4
+   Compiling cpufeatures v0.3.2
+   Compiling autocfg v1.5.2
+   Compiling rand_xorshift v0.5.0
+   Compiling aes-gcm v0.10.3
+   Compiling bitflags v2.13.0
+   Compiling unarray v0.1.4
+   Compiling chacha20 v0.10.2
+   Compiling num-traits v0.2.19
+   Compiling core_detect v1.0.0
+   Compiling rand v0.10.5
+   Compiling regex-syntax v0.8.12
+   Compiling wasm-bindgen-shared v0.2.126
+   Compiling rustversion v1.0.22
+   Compiling elliptic-curve v0.13.8
+   Compiling bumpalo v3.20.3
+   Compiling ecdsa v0.16.9
+   Compiling wasm-bindgen v0.2.126
+   Compiling k256 v0.13.4
+   Compiling wasm-bindgen-macro-support v0.2.126
+   Compiling ppv-lite86 v0.2.21
+   Compiling proptest v1.12.0
+   Compiling futures-macro v0.3.32
+   Compiling serde_derive v1.0.228
+   Compiling thiserror-impl v2.0.18
+   Compiling rand_chacha v0.3.1
+   Compiling tracing-attributes v0.1.31
+   Compiling tokio-macros v2.7.0
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling rand v0.8.6
+   Compiling async-trait v0.1.89
+   Compiling futures-util v0.3.32
+   Compiling tracing v0.1.44
+   Compiling ed25519-dalek v2.2.0
+   Compiling wasm-bindgen-macro v0.2.126
+   Compiling bytes v1.12.0
+   Compiling serde_cbor v0.11.2
+   Compiling bincode v1.3.3
+   Compiling futures-executor v0.3.32
+   Compiling futures v0.3.32
+   Compiling tokio v1.52.3
+   Compiling js-sys v0.3.103
+   Compiling console_error_panic_hook v0.1.7
+   Compiling mistlib-core v0.7.1 (https://github.com/tik-choco-lab/mistlib.git?tag=v0.7.1#ec586ec8)
+   Compiling wasm-bindgen-futures v0.4.76
+   Compiling gloo-timers v0.3.0
+   Compiling mistlib-consensus-core v0.1.0 (./mistlib-consensus-core)
+   Compiling mistlib-consensus-native v0.1.0 (./mistlib-consensus-native)
+   Compiling mistlib-consensus-bench v0.1.0 (./mistlib-consensus-bench)
+   Compiling mistlib-consensus-wasm v0.1.0 (./mistlib-consensus-wasm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 21.36s
+     Running unittests src/lib.rs (TARGET_DIR/debug/deps/mistlib_consensus_bench-671a7910603f0297)
+
+running 3 tests
+test client::tests::open_loop_ignores_progress ... ok
+test client::tests::closed_loop_replaces_committed_and_retries_lost_commands ... ok
+test stats::tests::percentiles_use_nearest_rank ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (TARGET_DIR/debug/deps/mistlib_consensus_bench-8ba9e2855f36caaa)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bft_proto.rs (TARGET_DIR/debug/deps/bft_proto-19f878d03e373230)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/harness.rs (TARGET_DIR/debug/deps/harness-7414f0a2b8ff5d2b)
+
+running 13 tests
+test raft_rejects_more_voters_than_the_core_supports ... ok
+test raft_commits_and_reports_no_signatures ... ok
+test raft_forger_is_reported_as_a_violation ... ok
+test raft_restarts_from_its_log_and_catches_up ... ok
+test product::more_than_f_byzantine_nodes_can_split_the_log ... ok
+test raft_runs_repeat_exactly ... ok
+test product::same_seed_gives_the_same_simulated_result ... ok
+test product::learners_follow_without_voting ... ok
+test product::live_run_with_synced_files_commits_in_one_order ... ok
+test raft_runs_more_than_64_learners_only_for_evaluation ... ok
+test live_run_commits_in_one_order ... ok
+test raft_sends_less_per_command_when_commands_outpace_the_round_trip ... ok
+test product::tolerated_faults_keep_agreement_and_progress ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.28s
+
+     Running unittests src/lib.rs (TARGET_DIR/debug/deps/mistlib_consensus_core-b703ffad1104f084)
+
+running 40 tests
+test bft::engine::model_tests::deep_three_rounds_with_crashes ... ignored, needs gigabytes of memory; run with --release
+test bft::engine::model_tests::deep_two_rounds ... ignored, needs gigabytes of memory; run with --release
+test bft::engine::model_tests::deep_two_rounds_with_crashes ... ignored, needs gigabytes of memory; run with --release
+test bft::types::tests::two_quorums_always_share_a_correct_validator ... ok
+test bft::types::tests::unusable_validator_sets_are_refused ... ok
+test error::tests::every_error_message_has_a_next_step ... ok
+test readme_tests::localized_quickstarts_show_raft_first_commit_output ... ok
+test readme_tests::localized_quickstarts_name_existing_examples ... ok
+test state::tests::a_follower_gets_one_append_at_a_time ... ok
+test state::tests::a_late_short_append_does_not_lower_the_commit_index ... ok
+test state::tests::a_lost_append_is_repeated_with_growing_pauses ... ok
+test state::tests::a_new_leader_adds_nothing_when_everything_is_committed ... ok
+test state::tests::a_new_leader_commits_inherited_commands_without_a_proposal ... ok
+test state::tests::a_snapshot_is_not_repeated_with_every_heartbeat ... ok
+test state::tests::candidate_steps_down_on_append_entries_same_term ... ok
+test state::tests::commit_index_monotonic_and_entries_applied_exactly_once_in_order ... ok
+test state::tests::conflicting_entries_are_truncated ... ok
+test state::tests::election_majority_votes_becomes_leader ... ok
+test state::tests::higher_term_forces_follower ... ok
+test state::tests::leader_steps_down_on_higher_term_response ... ok
+test state::tests::log_replication_and_commit_advance_on_quorum ... ok
+test state::tests::mismatched_prev_log_triggers_next_index_backoff_and_retry ... ok
+test state::tests::recreating_raft_with_fresh_memory_storage_loses_committed_command ... ok
+test state::tests::a_single_voter_commits_inherited_commands_without_any_answer ... ok
+test state::tests::single_node_cluster_commits_immediately_via_self_quorum ... ok
+test state::tests::returning_follower_applies_missed_commands_in_order ... ok
+test state::tests::split_vote_starts_new_election_at_higher_term ... ok
+test state::tests::vote_denied_on_stale_log ... ok
+test state::tests::votes_only_once_per_term ... ok
+test transport::tests::undecodable_bytes_suggest_consensus_mode_mismatch ... ok
+test readme_tests::localized_quickstarts_name_registered_tests ... ok
+test bft::types::tests::a_membership_change_needs_a_quorum_and_the_new_key ... ok
+test state::tests::followers_behind_the_probe_catch_up_without_extra_exchanges ... ok
+test state::tests::a_large_cluster_adds_no_entry_when_a_command_comes_first ... ok
+test bft::types::tests::any_bytes_from_the_network_are_handled ... ok
+test state::tests::a_large_cluster_spreads_the_added_entry_over_heartbeats ... ok
+test bft::engine::model_tests::crashes_at_every_write_change_nothing ... ok
+test state::tests::an_unreliable_network_neither_splits_nor_stalls_the_log ... ok
+test bft::engine::model_tests::every_order_of_two_rounds_follows_the_rules ... ok
+test bft::engine::model_tests::a_lock_holds_until_a_newer_quorum_releases_it ... ok
+
+test result: ok. 37 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 2.34s
+
+     Running tests/bft_node.rs (TARGET_DIR/debug/deps/bft_node-d8ba9bd97c3eaeba)
+
+running 4 tests
+test a_node_returns_from_its_store_and_refuses_a_damaged_one ... ok
+test only_connected_peers_of_this_cluster_are_heard ... ok
+test late_and_slow_readers_see_every_command ... ok
+test a_failed_write_stops_the_node_and_nothing_else ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/bft_sim/main.rs (TARGET_DIR/debug/deps/bft_sim-8578e22d2c5c8ac8)
+
+running 20 tests
+test an_idle_cluster_signs_nothing ... ok
+test a_healthy_cluster_decides_without_waiting_for_timeouts ... ok
+test a_second_copy_of_a_key_is_stopped ... ok
+test an_even_partition_stops_and_resumes ... ok
+test a_restart_of_everyone_does_not_strand_nodes_in_different_rounds ... ok
+test a_silent_leader_costs_one_round ... ok
+test votes_reach_validators_without_a_direct_link ... ok
+test double_votes_are_reported_with_proof ... ok
+test a_minority_partition_waits_and_catches_up ... ok
+test a_learner_joins_replaces_and_leaves ... ok
+test flapping_links_only_delay ... ok
+test a_restart_of_everyone_keeps_what_was_locked ... ok
+test five_consecutive_stopped_proposers_delay_the_next_commit ... ok
+test membership_changes_survive_chaos ... ok
+test a_lost_voting_record_is_detected ... ok
+test faulty_validators_neither_split_nor_stop_the_cluster ... ok
+test the_same_seed_gives_the_same_run ... ok
+test crashes_around_every_write_never_cause_a_second_vote ... ok
+test properties::any_schedule_is_safe_and_recovers ... ok
+test chaos_is_safe_and_ends_when_the_network_recovers ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.06s
+
+     Running tests/bft_voting_model.rs (TARGET_DIR/debug/deps/bft_voting_model-2b96ea3c9ff402b3)
+
+running 4 tests
+test agreement_breaks_with_more_than_a_third_byzantine ... ok
+test agreement_breaks_with_2f_plus_1_quorum_when_n_is_5 ... ok
+test agreement_needs_the_safety_record_to_survive_restarts ... ok
+test agreement_holds_with_n_minus_f_quorum ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/cluster.rs (TARGET_DIR/debug/deps/cluster-ecbe18e9ee791c4c)
+
+running 1 test
+test three_node_cluster_elects_leader_and_replicates ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/cluster_advanced.rs (TARGET_DIR/debug/deps/cluster_advanced-37fa03c394ebc0ce)
+
+running 5 tests
+test restarted_cluster_commits_its_log_without_a_proposal ... ok
+test restart_reusing_same_storage_rejoins_without_double_apply ... ok
+test leader_failover_elects_new_leader_and_keeps_committing ... ok
+test randomized_stress_all_nodes_converge_on_identical_log ... ok
+test partition_minority_cannot_commit_majority_progresses_and_heals ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/doc_paths.rs (TARGET_DIR/debug/deps/doc_paths-985e20af984d1e70)
+
+running 1 test
+test doc_source_paths_exist ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/raft_append_flow.rs (TARGET_DIR/debug/deps/raft_append_flow-0191041e9c13b5c3)
+
+running 1 test
+test append_traffic_of_the_driver_does_not_grow_under_load ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/raft_facade.rs (TARGET_DIR/debug/deps/raft_facade-e08c842195efd98b)
+
+running 1 test
+test raft_only_facade_commits_with_any_feature_set ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/raft_snapshot_driver.rs (TARGET_DIR/debug/deps/raft_snapshot_driver-8185067505ddf437)
+
+running 2 tests
+test explicit_learner_follows_then_promotes_through_joint_consensus ... ok
+test restarted_lagging_replica_receives_snapshot_then_tail_in_application_order ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/raft_snapshot_membership.rs (TARGET_DIR/debug/deps/raft_snapshot_membership-9ebcd0e85b218568)
+
+running 28 tests
+test adding_learner_is_replicated_without_changing_voter_quorum ... ok
+test a_disjoint_new_majority_cannot_commit_an_uncommitted_joint_configuration ... ok
+test committed_conflicting_entry_and_nonsequential_append_are_rejected ... ok
+test a_new_leader_finishes_an_inherited_membership_change_without_a_proposal ... ok
+test compacted_membership_recovers_and_uncommitted_tail_can_be_replaced ... ok
+test concurrent_change_and_empty_voter_set_are_rejected ... ok
+test delayed_append_preserves_a_longer_matching_suffix_and_acks_only_its_prefix ... ok
+test compaction_refuses_uncommitted_unapplied_or_repeated_index ... ok
+test effective_final_membership_is_not_reported_committed_until_final_log_entry_commits ... ok
+test ephemeral_discovery_elects_one_leader_and_rejects_application_replication ... ok
+test higher_term_without_a_leader_clears_stale_leader_hint ... ok
+test installing_matching_snapshot_preserves_tail_but_conflicting_snapshot_discards_it ... ok
+test invalid_snapshot_membership_is_rejected_during_restart ... ok
+test joint_change_requires_both_old_and_new_majorities_and_final_commit ... ok
+test lagging_follower_gets_snapshot_then_remaining_tail ... ok
+test joint_membership_recovers_from_uncommitted_log_and_elections_need_both_quorums ... ok
+test learners_do_not_campaign_or_count_for_election ... ok
+test promotion_requires_caught_up_learner_and_explicit_ack_even_at_zero ... ok
+test removed_leader_remains_an_accepted_sender_until_final_commit_is_delivered ... ok
+test removed_leader_steps_down_only_after_final_configuration_commits ... ok
+test only_the_evaluation_feature_raises_the_learner_limit ... ok
+test snapshot_compaction_restores_absolute_indices_and_term ... ok
+test snapshot_duplicate_is_idempotent_but_same_index_different_term_is_not_acked ... ok
+test snapshot_install_application_effect_precedes_successful_ack ... ok
+test snapshot_payload_is_shared_and_legacy_rpc_tags_are_unchanged ... ok
+test stale_snapshot_cannot_regress_committed_state ... ok
+test replication_backlog_is_batched_and_progress_drives_next_batch ... ok
+test unknown_or_forged_response_cannot_advance_term_or_commit ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/shared_list_move.rs (TARGET_DIR/debug/deps/shared_list_move-56afe4254fac923b)
+
+running 1 test
+test committed_move_renders_the_item_once_at_its_destination ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/shared_list_timestamp.rs (TARGET_DIR/debug/deps/shared_list_timestamp-b36b7e7a10ab2b44)
+
+running 1 test
+test committed_rename_uses_the_proposers_timestamp_on_both_peers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests examples/raft_first_commit.rs (TARGET_DIR/debug/examples/raft_first_commit-ad05cd25413e43f1)
+
+running 1 test
+test all_three_nodes_apply_the_same_command ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (TARGET_DIR/debug/deps/mistlib_consensus_native-e6d778dac5d03bbb)
+
+running 5 tests
+test bft::tests::only_one_owner_at_a_time ... ok
+test bft::tests::a_failed_write_blocks_all_later_ones ... ok
+test bft::tests::any_changed_byte_is_an_error_and_never_an_older_value ... ok
+test bft::tests::rewriting_the_log_keeps_the_latest_values ... ok
+test bft::tests::a_write_cut_short_anywhere_is_undone_as_a_whole ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/bft.rs (TARGET_DIR/debug/deps/bft-650bcec5852cb096)
+
+running 1 test
+test nodes_agree_and_continue_from_their_files ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/smoke.rs (TARGET_DIR/debug/deps/smoke-d9d82f293224d04d)
+
+running 1 test
+test single_node_cluster_becomes_leader ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running unittests src/lib.rs (TARGET_DIR/debug/deps/mistlib_consensus_wasm-0fceaf5c01fe69c2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bft_browser.rs (TARGET_DIR/debug/deps/bft_browser-e86cc4c28921deba)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mistlib_consensus_bench
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mistlib_consensus_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mistlib_consensus_native
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mistlib_consensus_wasm
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit code: 0
+end: 2026-12-30T09:41:32Z

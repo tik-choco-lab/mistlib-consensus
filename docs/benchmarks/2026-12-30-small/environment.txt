@@ -1,0 +1,20 @@
+
+date: 2026-12-30T09:42Z
+groups: load persist heal
+commit: 66897d2ebb35409d4fdfb36e04e19a47b87f40fa
+source_sha256: 57e4d813dc915542883dd9f128e40895188329afea702d744ad75160a28d82f3
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 6.53 3.46 2.33
+store on: ext2/ext3
+sign_ns=12327
+verify_ns=21214
+bft_cast_vote_ns=24203
+bft_verify_vote_ns=27260
+load persist heal took 62 s, 16 at a time
+
+note: scale and faults hold only the rows with up to 10 nodes. They were run
+right after the groups above, 16 at a time, on the same machine and binary, with
+the arguments recorded in ../2026-12-25. See README.ja.md.
