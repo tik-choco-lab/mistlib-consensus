@@ -190,6 +190,29 @@ mod product {
     }
 
     #[test]
+    fn a_vote_is_signed_once_and_a_command_hardly_sent_twice() {
+        let n = 16;
+        let row = run(&config(Kind::Bft, n as usize));
+        let count = |column| row.get(column).parse::<u64>().unwrap();
+        // Per block, one proposal and two votes per node are signed. Each is
+        // stored, and so is the decision of every node.
+        let blocks = count("persists") / (3 * n + 1);
+        assert_ne!(blocks, 0);
+        assert!(count("signed").abs_diff(blocks * (2 * n + 1)) <= 2 * n);
+        let kinds = row.get("kinds").split(';');
+        let sent = kinds.filter_map(|kind| kind.strip_prefix("command:"));
+        let sent: Vec<u64> = sent
+            .map(|kind| kind.split(':').next().unwrap().parse().unwrap())
+            .collect();
+        let needed = count("commands") * (n - 1);
+        assert!(
+            sent[0] <= needed * 5 / 4,
+            "{} sent, {needed} needed",
+            sent[0]
+        );
+    }
+
+    #[test]
     fn learners_follow_without_voting() {
         let few = run(&config(Kind::Bft, 4));
         let many = run(&Config {

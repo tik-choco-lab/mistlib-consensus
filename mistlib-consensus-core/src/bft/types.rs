@@ -363,7 +363,7 @@ impl Vote {
             round,
             block,
             voter: key.id(),
-            signature: key.sign(&[0; 32]),
+            signature: Signature::MISSING,
         };
         vote.signature = key.sign(&vote.digest(cluster));
         vote
@@ -436,7 +436,7 @@ impl Proposal {
             valid_round,
             block: block.id(cluster),
             proposer: key.id(),
-            signature: key.sign(&[0; 32]),
+            signature: Signature::MISSING,
         };
         header.signature = key.sign(&header.digest(cluster));
         Self { header, block }

@@ -1,0 +1,16 @@
+
+date: 2026-12-30T10:59Z
+groups: scale
+commit: bfe8a8a118325145654a1dcf2e931c169d40888d plus changes
+source_sha256: 8c388efda1d45d748f714080c3e5756f986d7ebcb77389842ec340e82119f7ae
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+Linux 7.0.0-48-generic x86_64
+model name	: AMD Ryzen 9 7950X 16-Core Processor
+logical cpus: 32
+load average before: 1.83 6.25 5.41
+store on: ext2/ext3
+sign_ns=11711
+verify_ns=23201
+bft_cast_vote_ns=11850
+bft_verify_vote_ns=29386
+scale took 92 s, 4 at a time

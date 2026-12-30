@@ -56,6 +56,70 @@ fn an_idle_cluster_signs_nothing() {
 }
 
 #[test]
+fn a_command_is_sent_again_only_after_it_had_time_to_arrive() {
+    let genesis = Genesis::new("resend", (0..4).map(|i| key(i).id()).collect()).unwrap();
+    let engine = |i: usize| {
+        let store = VolatileStore::new();
+        let recovered = futures::executor::block_on(storage::recover(&store, &genesis)).unwrap();
+        let validator = std::sync::Arc::new(AcceptAll);
+        Engine::new(key(i), BftConfig::default(), validator, recovered)
+    };
+    // The status of a peer that has no commands.
+    let status = engine(1)
+        .step(Input::PeerConnected(node_id(0)))
+        .into_iter()
+        .find_map(|effect| match effect {
+            Effect::Send { message, .. } => Some(message),
+            _ => None,
+        })
+        .unwrap();
+    // Which commands the node sends to `peer` when that status arrives.
+    let resent = |node: &mut Engine, peer: usize| -> Vec<Command> {
+        let input = Input::Received {
+            from: node_id(peer),
+            message: status.clone(),
+        };
+        let sent = node.step(input).into_iter().filter_map(|e| match e {
+            Effect::Send {
+                to,
+                message: Message::Command(command),
+            } if to == node_id(peer) => Some(command),
+            _ => None,
+        });
+        sent.collect()
+    };
+    let own = Command {
+        nonce: [1; 16],
+        data: b"own".to_vec(),
+    };
+    let relayed = Command {
+        nonce: [2; 16],
+        data: b"relayed".to_vec(),
+    };
+
+    let mut node = engine(0);
+    for peer in [1, 2] {
+        node.step(Input::PeerConnected(node_id(peer)));
+    }
+    let (_, effects) = node.submit(own.clone()).unwrap();
+    assert!(effects.contains(&Effect::Broadcast(Message::Command(own.clone()))));
+    node.step(Input::Received {
+        from: node_id(2),
+        message: Message::Command(relayed.clone()),
+    });
+    assert!(resent(&mut node, 1).is_empty());
+    // This peer was not there when the commands went out.
+    node.step(Input::PeerConnected(node_id(3)));
+    assert_eq!(resent(&mut node, 3), [own.clone(), relayed.clone()]);
+
+    node.step(Input::Timer(TimerId::Status));
+    assert!(resent(&mut node, 1).is_empty());
+    node.step(Input::Timer(TimerId::Status));
+    // By now both are lost, also the one whose sender may be gone.
+    assert_eq!(resent(&mut node, 1), [own, relayed]);
+}
+
+#[test]
 fn a_silent_leader_costs_one_round() {
     // The adversary holds one key, so it leads some heights.
     let mut world = World::new(4, 1, 0, Behavior::Silent, 3);
@@ -127,13 +191,21 @@ fn faulty_validators_neither_split_nor_stop_the_cluster() {
 
 #[test]
 fn double_votes_are_reported_with_proof() {
-    let mut world = World::new(4, 1, 0, Behavior::DoubleVote, 4);
-    for i in 0..5 {
-        let id = world.submit(0, &[i]);
-        world.run_until(RECOVERY, "decision", |w| w.everyone_decided(&[id]));
-    }
-    // `World` verifies every report and that only faulty keys are accused.
-    assert!(world.nodes.iter().any(|n| !n.evidence.is_empty()));
+    let reported = std::sync::atomic::AtomicBool::new(false);
+    // Whether both votes reach one node before a decision is up to chance, in
+    // about half of these runs.
+    for_seeds(0..20, |seed| {
+        let mut world = World::new(4, 1, 0, Behavior::DoubleVote, seed);
+        for i in 0..5 {
+            let id = world.submit(0, &[i]);
+            world.run_until(RECOVERY, "decision", |w| w.everyone_decided(&[id]));
+        }
+        // `World` verifies every report and that only faulty keys are accused.
+        if world.nodes.iter().any(|n| !n.evidence.is_empty()) {
+            reported.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    });
+    assert!(reported.into_inner());
 }
 
 #[test]

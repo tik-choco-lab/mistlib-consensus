@@ -31,6 +31,9 @@ const REPORTS_PER_VALIDATOR: usize = 8;
 pub(crate) const BLOCKS_PER_REPLY: u64 = 16;
 /// Pending commands resent to one peer per reply.
 const COMMANDS_PER_REPLY: usize = 32;
+/// Ticks before a command missing in a peer's status is sent again. The node
+/// that took it in sent it to everyone, and that copy needs time to arrive.
+const COMMAND_RESEND_TICKS: u64 = 2;
 
 /// Timing. These values affect progress, never safety.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -195,6 +198,9 @@ struct Peer {
     replies: u8,
     /// Height last served and the tick it happened in.
     served: Option<(u64, u64)>,
+    /// End of the command queue when the peer connected. It was not there when
+    /// the commands before that were sent out.
+    joined: u64,
     early: VecDeque<Message>,
 }
 
@@ -397,7 +403,7 @@ impl Engine {
             }
             Input::Timer(id) => self.on_timer(id, &mut out),
             Input::PeerConnected(peer) => {
-                self.peers.entry(peer.0.clone()).or_default();
+                self.peers.entry(peer.0.clone()).or_default().joined = self.mempool.end();
                 out.push(Effect::Send {
                     to: peer,
                     message: Message::Status(self.status()),
@@ -431,7 +437,7 @@ impl Engine {
         if !self.validator.is_valid(&command.data) {
             return Err(SubmitError::Rejected);
         }
-        self.mempool.insert(None, id, command.clone())?;
+        self.mempool.insert(None, id, command.clone(), self.tick)?;
         out.push(Effect::Broadcast(Message::Command(command)));
         self.advance(&mut out);
         Ok((id, out))
@@ -583,7 +589,7 @@ impl Engine {
             && self.validator.is_valid(&command.data)
         {
             // A full queue drops the command; its owner keeps offering it.
-            let _ = self.mempool.insert(Some(from), id, command);
+            let _ = self.mempool.insert(Some(from), id, command, self.tick);
         }
     }
 
@@ -882,6 +888,7 @@ impl Engine {
             return;
         }
         peer.replies += 1;
+        let joined = peer.joined;
         let mut send = |message| {
             out.push(Effect::Send {
                 to: from.clone(),
@@ -899,8 +906,11 @@ impl Engine {
         if theirs.pending.len() < MAX_ADVERTISED_COMMANDS {
             for command in self
                 .mempool
-                .iter()
-                .take(MAX_ADVERTISED_COMMANDS)
+                .settled(
+                    MAX_ADVERTISED_COMMANDS,
+                    (tick + 1).saturating_sub(COMMAND_RESEND_TICKS),
+                    joined,
+                )
                 .filter(|(id, _)| !theirs.pending.contains(id))
                 .map(|(_, command)| command)
                 .take(COMMANDS_PER_REPLY)

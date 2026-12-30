@@ -29,6 +29,8 @@ pub enum SubmitError {
 struct Entry {
     source: Option<NodeId>,
     command: Command,
+    /// Status tick in which it was queued.
+    since: u64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -47,6 +49,7 @@ impl Mempool {
         source: Option<&NodeId>,
         id: CommandId,
         command: Command,
+        since: u64,
     ) -> Result<(), SubmitError> {
         if self.index.contains_key(&id) {
             return Ok(());
@@ -59,8 +62,12 @@ impl Mempool {
         }
         self.usage.insert(source.clone(), (count + 1, bytes + size));
         self.index.insert(id, self.next);
-        self.order
-            .insert(self.next, (id, Entry { source, command }));
+        let entry = Entry {
+            source,
+            command,
+            since,
+        };
+        self.order.insert(self.next, (id, entry));
         self.next += 1;
         Ok(())
     }
@@ -88,6 +95,26 @@ impl Mempool {
 
     pub fn ids(&self) -> impl Iterator<Item = CommandId> + '_ {
         self.order.values().map(|(id, _)| *id)
+    }
+
+    /// Position the next queued command will get.
+    pub fn end(&self) -> u64 {
+        self.next
+    }
+
+    /// The oldest `limit` commands, without those that are probably still on
+    /// their way: queued in tick `after` or later and from position `joined` on.
+    pub fn settled(
+        &self,
+        limit: usize,
+        after: u64,
+        joined: u64,
+    ) -> impl Iterator<Item = (&CommandId, &Command)> {
+        self.order
+            .iter()
+            .take(limit)
+            .filter(move |(position, (_, entry))| entry.since < after || **position < joined)
+            .map(|(_, (id, entry))| (id, &entry.command))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&CommandId, &Command)> {

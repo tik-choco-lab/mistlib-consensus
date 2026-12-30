@@ -97,6 +97,11 @@ hash_type!(
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Signature([u8; 32], [u8; 32]);
 
+impl Signature {
+    /// Fills the field until the digest of the other fields is signed.
+    pub(super) const MISSING: Self = Self([0; 32], [0; 32]);
+}
+
 impl fmt::Debug for Signature {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Signature(")?;
