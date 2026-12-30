@@ -4,7 +4,7 @@
 > commands, results and raw logs, and which test covers which fault. The method
 > and its limits are in chapter 10 of [bft-engine-design.ja.md](bft-engine-design.ja.md).
 
-- 実行日: 2026-12-25
+- 実行日: 2026-12-25。[2026-12-30 に一部を再実行](#命令の再送と署名を直した後2026-12-30)
 - 対象: コミット `1a16378811b1091ded548e8280c56b2f1cf28168`（Rust のソースに変更なし）
 - 環境: Linux x86_64、rustc 1.94.0、wasm-pack 0.15.1、Firefox
 - 結果: **すべて期待どおり**。ログには実行したコマンド、出力、終了コードが入っている
@@ -37,6 +37,27 @@ mistlib-consensus-core/bft-verify/run.sh 出力先 [群...]
 同じコミットは CI でも成功した
 （[実行 51765067648](https://github.com/tik-choco-lab/mistlib-consensus/actions/runs/51765067648)）。
 CI は `deep` と `faults` を実行しない。
+
+### 命令の再送と署名を直した後（2026-12-30）
+
+命令の再送と署名を直し、二重投票の試験を乱数 20 通りに広げたコミット
+`ad7ff1a7b2efba200ac499aa81187aab5974973e` で、4 群を動かし直した。ソースの変更はなく、すべて終了コード 0。
+
+| 群 | 結果 | ログ |
+| --- | --- | --- |
+| `default` | 88 件成功 | [default.log](bft-verification/2026-12-30/default.log) |
+| `bft` | 132 件成功。`double_votes_are_reported_with_proof` を含む | [bft.log](bft-verification/2026-12-30/bft.log) |
+| `model` | 3 本とも違反なし | [model.log](bft-verification/2026-12-30/model.log) |
+| `deep` | 3 本とも違反なし | [deep.log](bft-verification/2026-12-30/deep.log) |
+
+モデル検査が調べた状態の数は、どの深さでも 2026-12-25 と同じ。
+
+```sh
+mistlib-consensus-core/bft-verify/run.sh docs/bft-verification/2026-12-30 default bft model deep
+```
+
+記録したときは、時間を縮めるため、ビルド先（`CARGO_TARGET_DIR`）を分けて `default`、`bft` と `model`、`deep` を
+並列に動かした。ログのビルド先のパスは `TARGET_DIR` に置き換えた。
 
 ## 障害と試験の対応
 
